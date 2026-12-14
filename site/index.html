@@ -95,10 +95,10 @@
         },
         {
           "@type": "Question",
-          "name": "What is the difference between Black and Standby?",
+          "name": "What is the difference between Black-screen and Standby?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Black covers the screen with black and keeps it connected, so Windows never moves your windows. Standby tells the monitor itself to sleep over DDC/CI; some monitors then drop off the connection and Windows rearranges the desktop. Black is the default, and it can switch to Standby after a while if your monitor keeps the connection."
+            "text": "Black-screen covers the screen with black and keeps it connected, so Windows never moves your windows. Standby tells the monitor itself to sleep over DDC/CI; some monitors then drop off the connection and Windows rearranges the desktop. Black-screen is the default, and it can switch to Standby after a while if your monitor keeps the connection."
           }
         },
         {
@@ -106,7 +106,7 @@
           "name": "Why are brightness and input missing for one of my screens?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "They go over DDC/CI, which the monitor, the cable and the graphics card must all pass through. Switch DDC/CI on in the monitor's own menu. Laptop screens, many TVs and some docks and adapters do not offer it; sleeping, HDR, the filter and the signal check still work there."
+            "text": "They go over DDC/CI, which the monitor, the cable and the graphics card must all pass through. Switch DDC/CI on in the monitor's own menu. Laptop screens, many TVs and some docks and adapters do not offer it; sleeping, HDR and the signal check still work there."
           }
         },
         {
@@ -173,8 +173,8 @@
         </div>
         <p class="hero-note">Windows installer or portable zip. MIT license, no account, no telemetry.</p>
         <figure class="shot pair">
-          <img src="img/panel.png" width="400" height="720" fetchpriority="high" alt="Monitor Gobloon panel, dark theme: two DELL screens with sleep buttons, HDR switches, brightness, contrast and volume sliders, input and colour lists, and a signal warning on screen 2">
-          <img src="img/panel-light.png" width="400" height="720" alt="The same panel in the light theme">
+          <img src="img/panel.png" width="400" height="745" fetchpriority="high" alt="Monitor Gobloon panel, dark theme: two DELL screens with sleep buttons, HDR switches, brightness, contrast and volume sliders, input and colour lists, and a signal warning on screen 2">
+          <img src="img/panel-light.png" width="400" height="745" alt="The same panel in the light theme">
         </figure>
       </div>
     </header>
@@ -198,13 +198,13 @@
             <h3>Sleep a screen, by hand or on its own</h3>
             <p>Press Sleep on a screen, or let it sleep after a set time without use. Great with an OLED, to help prevent burn-in. A full-screen game or film on it counts as use.</p>
             <ul class="ticks">
-              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span><b>Black</b>: the screen stays connected, so windows never move</span></li>
-              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span><b>Standby</b>: the monitor itself sleeps, and Black can turn into Standby after a while</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span><b>Black-screen</b>: the screen stays connected, so windows never move</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span><b>Standby</b>: the monitor itself sleeps, and a black screen can turn into standby after a while</span></li>
               <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Sleep all screens but the one you work on, with one click or hotkey</span></li>
               <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>A click on the black screen wakes it, if you want</span></li>
             </ul>
           </div>
-          <figure class="shot panel"><img src="img/sleep.png" loading="lazy" width="400" height="425" alt="A screen card: name, port and resolution, a Sleep button, the HDR switch, the awake status with idle time, and its hotkey"></figure>
+          <figure class="shot panel"><img src="img/sleep.png" loading="lazy" width="400" height="378" alt="A screen card: name, port and resolution, a Sleep button, the HDR switch, the awake status with idle time, its hotkey, brightness, contrast and volume, input and colour, and its sleep options"></figure>
         </article>
         <article class="benefit flip reveal">
           <div>
@@ -216,7 +216,7 @@
               <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Brighter and dimmer hotkeys for the screen under the pointer</span></li>
             </ul>
           </div>
-          <figure class="shot panel"><img src="img/controls.png" loading="lazy" width="400" height="195" alt="Brightness, contrast and volume sliders, and the input and colour lists of a screen"></figure>
+          <figure class="shot panel"><img src="img/controls.png" loading="lazy" width="400" height="157" alt="Brightness, contrast and volume sliders, and the input and colour lists of a screen"></figure>
         </article>
         <article class="benefit reveal">
           <div>
@@ -224,7 +224,7 @@
             <h3>HDR per screen, and a signal check</h3>
             <p>Switch HDR on or off for each screen on its own. The signal check warns when a screen runs below its best refresh rate or bit depth, or sends colour as YCbCr 4:2:2 or 4:2:0 instead of RGB (soft text): a common surprise after a driver update or a new cable. One click switches it back to its best refresh rate.</p>
           </div>
-          <figure class="shot panel"><img src="img/signal.png" loading="lazy" width="400" height="165" alt="A warning on screen 2: runs at 100 Hz, 144 Hz is available; 8-bit colour, 10-bit is available; with a Switch to best link"></figure>
+          <figure class="shot panel"><img src="img/signal.png" loading="lazy" width="400" height="157" alt="A warning on screen 2: runs at 100 Hz, 144 Hz is available; 8-bit colour, 10-bit is available; with a Switch to best link"></figure>
         </article>
         <article class="benefit reveal">
           <div>
@@ -232,7 +232,7 @@
             <h3>Hotkeys you can change</h3>
             <p>Sleep or wake each screen, sleep the others, wake all, switch HDR and set brightness, all from the keyboard. Click a hotkey and press the new combination; a key another program already uses gets a warning.</p>
           </div>
-          <figure class="shot panel"><img src="img/hotkeys.png" loading="lazy" width="400" height="620" alt="The hotkeys list: sleep or wake screens 1 to 6, sleep all other screens, wake all, filter, HDR, brighter and dimmer"></figure>
+          <figure class="shot panel"><img src="img/hotkeys.png" loading="lazy" width="400" height="606" alt="The hotkeys list, Alt+Win+F1 to F6 by default: sleep or wake screens 1 to 6, sleep all other screens, wake all, HDR, brighter and dimmer"></figure>
         </article>
         <article class="benefit flip reveal">
           <div>
@@ -241,10 +241,22 @@
             <p>Monitor Gobloon only contacts GitHub to look for a new version, and you can turn that off. Settings stay in one small file on your computer, and the panel closes completely when you click away, so the tray app stays tiny.</p>
             <ul class="ticks">
               <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Starts with Windows if you want</span></li>
-              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Dark and light themes, English and Russian</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Dark and light themes, any accent colour, English and Russian</span></li>
             </ul>
           </div>
-          <figure class="shot panel"><img src="img/general.png" loading="lazy" width="400" height="440" alt="General settings: start with Windows, wake a black screen on click, hide the pointer, full-screen counts as use, signal check and notifications, theme and language"></figure>
+          <figure class="shot panel"><img src="img/general.png" loading="lazy" width="400" height="470" alt="General settings: start with Windows, wake a black screen on click, hide the pointer, full-screen counts as use, signal check and notifications, check for a new version on startup, theme, accent colour and language"></figure>
+        </article>
+        <article class="benefit reveal">
+          <div>
+            <div class="benefit-icon"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></div>
+            <h3>Keeps itself up to date</h3>
+            <p>On startup Monitor Gobloon looks for a new version and installs it, the installed copy and the portable one alike; or check by hand on the About page. Pick final releases only, or alpha builds too for the newest changes.</p>
+            <ul class="ticks">
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Downloads are checked against the digest GitHub keeps</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Your own colour: pick the accent in the settings</span></li>
+            </ul>
+          </div>
+          <figure class="shot panel"><img src="img/about.png" loading="lazy" width="400" height="612" alt="The About page: version, update channel, a new version available with an Update now button, Support development, and links to the website, source code, problem reports and releases"></figure>
         </article>
       </div>
     </section>
@@ -284,12 +296,12 @@
             <div class="answer"><p>Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy.</p></div>
           </details>
           <details>
-            <summary>What is the difference between Black and Standby?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p><strong>Black</strong> covers the screen with black and keeps it connected, so Windows never moves your windows. <strong>Standby</strong> tells the monitor itself to sleep over DDC/CI; some monitors then drop off the connection and Windows rearranges the desktop. Black is the default, and it can switch to Standby after a while if your monitor keeps the connection.</p></div>
+            <summary>What is the difference between Black-screen and Standby?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p><strong>Black-screen</strong> covers the screen with black and keeps it connected, so Windows never moves your windows. <strong>Standby</strong> tells the monitor itself to sleep over DDC/CI; some monitors then drop off the connection and Windows rearranges the desktop. Black-screen is the default, and it can switch to Standby after a while if your monitor keeps the connection.</p></div>
           </details>
           <details>
             <summary>Why are brightness and input missing for one of my screens?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>They go over DDC/CI, which the monitor, the cable and the graphics card must all pass through. Switch DDC/CI on in the monitor's own menu. Laptop screens, many TVs and some docks and adapters do not offer it; sleeping, HDR, the filter and the signal check still work there.</p></div>
+            <div class="answer"><p>They go over DDC/CI, which the monitor, the cable and the graphics card must all pass through. Switch DDC/CI on in the monitor's own menu. Laptop screens, many TVs and some docks and adapters do not offer it; sleeping, HDR and the signal check still work there.</p></div>
           </details>
           <details>
             <summary>Does it help against OLED burn-in?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>

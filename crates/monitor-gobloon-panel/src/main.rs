@@ -272,6 +272,16 @@ impl App {
                         self.send(&Command::SleepOthers);
                     }
                 }
+                // Support development (PayPal), as on the About page.
+                let tip = format!(
+                    "{} · {}",
+                    self.i18n.tr("about-support"),
+                    self.i18n.tr("about-support-tip")
+                );
+                if gob_ui::icon_button(ui, true, glyph::HEART, &tip).clicked() {
+                    ui.ctx()
+                        .open_url(egui::OpenUrl::new_tab(about_view::DONATE_URL));
+                }
             });
         });
     }
