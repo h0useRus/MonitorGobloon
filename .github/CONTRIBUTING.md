@@ -56,10 +56,10 @@ made-up screens, no tray needed.
 
 | Crate | What it does |
 | --- | --- |
-| `monitor-gobloon` | The tray app (`MonitorGobloon.exe`): owns the screens, sleep timers, hotkeys and the filter |
+| `monitor-gobloon` | The tray app (`MonitorGobloon.exe`): owns the screens, sleep timers and hotkeys |
 | `monitor-gobloon-panel` | The panel (`MonitorGobloonPanel.exe`, egui), open only while you use it |
 | `mg-app` | What both share: data folder, settings file, languages, icons, log |
-| `mg-core` | Plain logic with tests: settings, hotkeys, DDC/CI capabilities, EDID, filter curves, messages |
+| `mg-core` | Plain logic with tests: settings, hotkeys, DDC/CI capabilities, EDID, messages |
 | `mg-platform` | Every Windows call: displays, DDC/CI, HDR, gamma, black overlays, hotkeys, messages |
 
 Before a pull request: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,

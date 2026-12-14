@@ -17,6 +17,49 @@ pub enum Port {
     Other,
 }
 
+/// How the colour travels on the cable. YCbCr 4:2:2 and 4:2:0 halve or quarter the colour
+/// detail (soft, fringed text): drivers fall back to them when RGB does not fit the bandwidth.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Encoding {
+    #[default]
+    Rgb,
+    Ycbcr444,
+    Ycbcr422,
+    Ycbcr420,
+    Intensity,
+}
+
+impl Encoding {
+    /// DISPLAYCONFIG_COLOR_ENCODING.
+    pub fn from_windows(v: i32) -> Option<Encoding> {
+        Some(match v {
+            0 => Encoding::Rgb,
+            1 => Encoding::Ycbcr444,
+            2 => Encoding::Ycbcr422,
+            3 => Encoding::Ycbcr420,
+            4 => Encoding::Intensity,
+            _ => return None,
+        })
+    }
+
+    /// Its usual technical name (the same in every language).
+    pub fn label(self) -> &'static str {
+        match self {
+            Encoding::Rgb => "RGB",
+            Encoding::Ycbcr444 => "YCbCr 4:4:4",
+            Encoding::Ycbcr422 => "YCbCr 4:2:2",
+            Encoding::Ycbcr420 => "YCbCr 4:2:0",
+            Encoding::Intensity => "Mono",
+        }
+    }
+
+    /// Colour detail is lost.
+    pub fn subsampled(self) -> bool {
+        matches!(self, Encoding::Ycbcr422 | Encoding::Ycbcr420)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Level {
     pub value: u32,
@@ -67,6 +110,8 @@ pub struct ScreenStatus {
     pub bits: Option<u8>,
     /// The deepest colour the monitor takes (EDID).
     pub best_bits: Option<u8>,
+    #[serde(default)]
+    pub encoding: Option<Encoding>,
     pub hdr_supported: bool,
     pub hdr_on: bool,
     /// None: no DDC/CI (or not read yet, see `ddc_read`).
@@ -81,11 +126,13 @@ pub struct ScreenStatus {
 pub struct Signal {
     pub hz: Option<(u32, u32)>,
     pub bits: Option<(u8, u8)>,
+    /// Colour sent subsampled (YCbCr 4:2:2 or 4:2:0).
+    pub subsampled: Option<Encoding>,
 }
 
 impl Signal {
     pub fn is_fine(&self) -> bool {
-        self.hz.is_none() && self.bits.is_none()
+        self.hz.is_none() && self.bits.is_none() && self.subsampled.is_none()
     }
 }
 
@@ -96,20 +143,60 @@ impl ScreenStatus {
             (Some(b), Some(best)) if b < best && b > 0 => Some((b, best)),
             _ => None,
         };
-        Signal { hz, bits }
+        let subsampled = self.encoding.filter(|e| e.subsampled());
+        Signal {
+            hz,
+            bits,
+            subsampled,
+        }
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     pub screens: Vec<ScreenStatus>,
-    /// The filter now (hotkeys and the tray menu change it too).
-    #[serde(default)]
-    pub filter: crate::settings::Filter,
-    /// Windows refused a per-screen gamma ramp: the filter tints the whole desktop.
-    pub filter_whole_desktop: bool,
     /// Hotkeys another program holds (action ids).
     pub hotkeys_taken: Vec<String>,
+    /// What the tray process uses.
+    #[serde(default)]
+    pub usage: Usage,
+    /// Where the update check stands.
+    #[serde(default)]
+    pub update: UpdateState,
+}
+
+/// The tray's update check, as the About page shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum UpdateState {
+    #[default]
+    Idle,
+    Checking,
+    UpToDate,
+    Available {
+        version: String,
+    },
+    Downloading {
+        version: String,
+    },
+    /// The check or the download failed.
+    Failed {
+        error: String,
+    },
+    /// The update could not be started.
+    InstallFailed {
+        error: String,
+    },
+}
+
+/// A process's memory and CPU use.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Usage {
+    /// Private bytes.
+    pub memory: u64,
+    /// CPU in tenths of a percent of the whole machine (as Task Manager counts), over the last
+    /// interval.
+    pub cpu_tenths: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,6 +232,10 @@ pub enum Command {
     PauseHotkeys {
         on: bool,
     },
+    /// Look for a new version now.
+    CheckUpdate,
+    /// Download the version found and install it (the tray restarts).
+    InstallUpdate,
 }
 
 impl Command {
@@ -185,6 +276,8 @@ mod tests {
                 value: 75,
             },
             Command::PauseHotkeys { on: false },
+            Command::CheckUpdate,
+            Command::InstallUpdate,
         ] {
             assert_eq!(Command::from_json(&c.to_json()), Some(c));
         }
@@ -204,9 +297,13 @@ mod tests {
             s.signal(),
             Signal {
                 hz: Some((100, 144)),
-                bits: Some((8, 10))
+                bits: Some((8, 10)),
+                subsampled: None,
             }
         );
+        s.encoding = Some(Encoding::Ycbcr422);
+        assert_eq!(s.signal().subsampled, Some(Encoding::Ycbcr422));
+        s.encoding = Some(Encoding::Ycbcr444);
         // 59 vs 60 Hz is the same mode.
         s.hz = 143;
         s.bits = Some(10);
@@ -220,5 +317,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(back.screens[0], s);
+    }
+
+    #[test]
+    fn update_state_round_trip() {
+        let status = Status {
+            update: UpdateState::Available {
+                version: "0.2.0".into(),
+            },
+            ..Default::default()
+        };
+        assert_eq!(Status::from_json(&status.to_json()), Some(status));
+        // A status from a tray without the field.
+        let old = Status::from_json("{\"screens\":[],\"hotkeys_taken\":[]}").unwrap();
+        assert_eq!(old.update, UpdateState::Idle);
     }
 }

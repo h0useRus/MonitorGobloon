@@ -1,5 +1,5 @@
-//! Monitor Gobloon's panel: one small window next to the tray icon with every screen, the
-//! filter and the settings. A process of its own, started by the tray and gone when closed (a
+//! Monitor Gobloon's panel: one small window next to the tray icon with every screen and
+//! the settings. A process of its own, started by the tray and gone when closed (a
 //! click elsewhere, Esc, or the tray icon again), so egui's memory is freed. The tray owns the
 //! screens: the panel shows its status and sends it commands. Settings are saved on every
 //! change and the tray is told to read them again.
@@ -7,6 +7,7 @@
 // Release builds run without a console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about_view;
 mod demo;
 mod screens_view;
 mod settings_view;
@@ -37,15 +38,58 @@ const PALETTES: Palettes = Palettes {
     },
 };
 
+/// The Gobloon green, as `[r, g, b]` (the dark theme's accent).
+pub const DEFAULT_ACCENT: [u8; 3] = [0x8c, 0xc8, 0x2c];
+
+/// How much darker the light theme's accent is than the dark one's (on white it needs more
+/// contrast), as the green has.
+const LIGHT_SHADE: f32 = 0.8;
+
+/// The palettes with the accent the user picked, as Joystick Gobloon does.
+pub fn palettes(accent: Option<[u8; 3]>) -> Palettes {
+    let mut p = PALETTES;
+    if let Some([r, g, b]) = accent {
+        p.dark.accent = Color32::from_rgb(r, g, b);
+        let darker = |c: u8| (f32::from(c) * LIGHT_SHADE).round() as u8;
+        p.light.accent = Color32::from_rgb(darker(r), darker(g), darker(b));
+    }
+    p
+}
+
+/// Colours and theme from the settings.
+pub fn apply_style(ctx: &egui::Context, settings: &Settings) {
+    gob_ui::apply(
+        ctx,
+        &palettes(settings.accent),
+        theme_preference(settings.theme),
+    );
+}
+
 /// The panel's width in points; its height follows the screen.
 const WIDTH: f32 = 400.0;
-const MAX_HEIGHT: f32 = 720.0;
+/// Before the first status: the window then fits its content.
+const START_HEIGHT: f32 = 300.0;
+const MIN_HEIGHT: f32 = 200.0;
+
+/// Where the panel sits (logical pixels): it grows from the edge next to the taskbar.
+#[derive(Clone, Copy)]
+pub struct Place {
+    x: f32,
+    /// The work area's top and bottom, less a margin.
+    top: f32,
+    bottom: f32,
+    /// The taskbar is at the top: the panel hangs from `top`.
+    from_top: bool,
+    /// False: a normal window (the demo), only its size changes.
+    positioned: bool,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum View {
     Screens,
     Hotkeys,
     General,
+    About,
 }
 
 /// What the listener thread hands over.
@@ -60,7 +104,7 @@ pub struct App {
     pub settings: Settings,
     dir: PathBuf,
     pub view: View,
-    logo: egui::TextureHandle,
+    pub logo: egui::TextureHandle,
     inbox: Arc<Mutex<Inbox>>,
     pub status: Option<Status>,
     /// Sample screens, no tray (MONITOR_GOBLOON_DEMO=1, for screenshots).
@@ -72,6 +116,13 @@ pub struct App {
     /// Screens whose sleep options are unfolded.
     pub open_options: std::collections::HashSet<String>,
     pub autostart: bool,
+    /// The accent changed while the picker is being dragged: saved once the mouse is let go.
+    pub accent_unsaved: bool,
+    place: Place,
+    /// The inner height last asked for.
+    height: f32,
+    /// This frame's scroll area: its visible height and its content's height.
+    pub fit: Option<(f32, f32)>,
 }
 
 fn theme_preference(theme: Theme) -> egui::ThemePreference {
@@ -82,7 +133,7 @@ fn theme_preference(theme: Theme) -> egui::ThemePreference {
     }
 }
 
-/// Debug builds open the view named in `MONITOR_GOBLOON_VIEW` (screens | hotkeys | general),
+/// Debug builds open the view named in `MONITOR_GOBLOON_VIEW` (screens | hotkeys | general | about),
 /// to check a view by screenshot without clicking.
 fn start_view() -> View {
     let wanted = std::env::var("MONITOR_GOBLOON_VIEW").ok();
@@ -92,19 +143,20 @@ fn start_view() -> View {
     match wanted.as_deref() {
         Some("hotkeys") if cfg!(debug_assertions) => View::Hotkeys,
         Some("general") if cfg!(debug_assertions) => View::General,
+        Some("about") if cfg!(debug_assertions) => View::About,
         _ => View::Screens,
     }
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext<'_>, demo: bool) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, demo: bool, place: Place) -> Self {
         let dir = mg_app::data_dir();
         let settings = mg_app::load_settings(&dir);
         let i18n = mg_app::i18n(&settings.language);
         let mut fonts = egui::FontDefinitions::default();
         gob_ui::add_icon_font(&mut fonts);
         cc.egui_ctx.set_fonts(fonts);
-        gob_ui::apply(&cc.egui_ctx, &PALETTES, theme_preference(settings.theme));
+        apply_style(&cc.egui_ctx, &settings);
         let small = icon::logo(false);
         let logo = cc.egui_ctx.load_texture(
             "logo",
@@ -146,6 +198,10 @@ impl App {
             recording: None,
             open_options: Default::default(),
             autostart: mg_platform::autostart(),
+            accent_unsaved: false,
+            place,
+            height: START_HEIGHT.min(place.bottom - place.top),
+            fit: None,
         };
         if !demo {
             app.send(&Command::Hello);
@@ -222,7 +278,29 @@ impl App {
 
     fn footer(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(self.i18n.tr("panel-footer")).small().weak());
+            if let Some(s) = &self.status {
+                let u = s.usage;
+                let text = self.i18n.trf(
+                    "panel-usage",
+                    &[
+                        (
+                            "mem",
+                            format!("{:.1}", u.memory as f64 / 1_048_576.0).into(),
+                        ),
+                        (
+                            "cpu",
+                            format!("{}.{}", u.cpu_tenths / 10, u.cpu_tenths % 10).into(),
+                        ),
+                    ],
+                );
+                let own = mg_platform::process_usage().0;
+                let tip = self.i18n.trf(
+                    "panel-usage-tip",
+                    &[("panel", format!("{:.0}", own as f64 / 1_048_576.0).into())],
+                );
+                ui.label(RichText::new(text).small().weak())
+                    .on_hover_text(tip);
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(format!("v{}", mg_app::VERSION))
@@ -231,6 +309,36 @@ impl App {
                 );
             });
         });
+    }
+
+    /// Tall enough for everything, so nothing scrolls, up to the height of the screen; then the
+    /// screens scroll inside. Grows away from the taskbar.
+    fn fit_content(&mut self, ctx: &egui::Context) {
+        let Some((visible, content)) = self.fit.take() else {
+            return;
+        };
+        let max = (self.place.bottom - self.place.top).floor();
+        // From the window's real height: a resize asked for may not have landed yet.
+        let now = ctx.viewport_rect().height();
+        let wanted = (now - visible + content)
+            .ceil()
+            .clamp(MIN_HEIGHT.min(max), max);
+        if (wanted - self.height).abs() < 1.0 {
+            return;
+        }
+        self.height = wanted;
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(WIDTH, wanted)));
+        if self.place.positioned {
+            let y = if self.place.from_top {
+                self.place.top
+            } else {
+                self.place.bottom - wanted
+            };
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                self.place.x,
+                y,
+            )));
+        }
     }
 
     fn no_tray(&mut self, ui: &mut egui::Ui) {
@@ -255,7 +363,6 @@ impl eframe::App for App {
         let ctx = root.ctx().clone();
         if let Ok(mut b) = self.inbox.lock() {
             if let Some(s) = b.status.take() {
-                self.settings.filter = s.filter;
                 self.status = Some(s);
             }
             if b.close {
@@ -266,6 +373,10 @@ impl eframe::App for App {
         match ctx.input(|i| i.viewport().focused) {
             Some(true) => self.focused_once = true,
             Some(false) if self.focused_once && !self.demo => {
+                // Say Bye now, not at exit: the click on the tray icon that took the focus
+                // must find the panel closing, or the tray opens it again.
+                self.focused_once = false;
+                self.send(&Command::Bye);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close)
             }
             _ => {}
@@ -298,9 +409,10 @@ impl eframe::App for App {
                         screens_view::show(self, ui);
                     }
                 }
-                View::Hotkeys | View::General => settings_view::show(self, ui),
+                View::Hotkeys | View::General | View::About => settings_view::show(self, ui),
             }
         });
+        self.fit_content(&ctx);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
@@ -338,15 +450,23 @@ fn main() -> eframe::Result {
     let at = anchor();
     let (ax, ay) = at.unwrap_or_else(mg_platform::cursor);
     let (work, _, scale) = mg_platform::work_area_at(ax, ay);
-    let height = MAX_HEIGHT.min(work.h as f32 / scale - 24.0);
-    let (w, h) = ((WIDTH * scale) as i32, (height * scale) as i32);
+    let w = (WIDTH * scale) as i32;
     let margin = (12.0 * scale) as i32;
-    let x = (ax - w / 2).clamp(work.x + margin, work.x + work.w - w - margin);
-    // The taskbar at the top puts the panel below it.
-    let y = if ay < work.y + work.h / 2 {
-        work.y + margin
+    let left = work.x + margin;
+    let x = (ax - w / 2).clamp(left, (work.x + work.w - w - margin).max(left));
+    let place = Place {
+        x: x as f32 / scale,
+        top: (work.y + margin) as f32 / scale,
+        bottom: (work.y + work.h - margin) as f32 / scale,
+        // The taskbar at the top puts the panel below it.
+        from_top: ay < work.y + work.h / 2,
+        positioned: !demo || at.is_some(),
+    };
+    let height = START_HEIGHT.min(place.bottom - place.top);
+    let y = if place.from_top {
+        place.top
     } else {
-        work.y + work.h - h - margin
+        place.bottom - height
     };
 
     let small = icon::logo(false);
@@ -360,12 +480,12 @@ fn main() -> eframe::Result {
             height: small.size,
         });
     // The demo opens as a normal window, unless placed like the real panel.
-    if !demo || at.is_some() {
+    if place.positioned {
         viewport = viewport
             .with_decorations(false)
             .with_always_on_top()
             .with_taskbar(false)
-            .with_position([x as f32 / scale, y as f32 / scale]);
+            .with_position([place.x, y]);
     }
     let options = eframe::NativeOptions {
         viewport,
@@ -374,6 +494,26 @@ fn main() -> eframe::Result {
     eframe::run_native(
         APP_NAME,
         options,
-        Box::new(move |cc| Ok(Box::new(App::new(cc, demo)))),
+        Box::new(move |cc| Ok(Box::new(App::new(cc, demo, place)))),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_accent_is_the_green() {
+        let [r, g, b] = DEFAULT_ACCENT;
+        assert_eq!(PALETTES.dark.accent, Color32::from_rgb(r, g, b));
+        assert_eq!(palettes(None), PALETTES);
+    }
+
+    #[test]
+    fn picked_accent_is_darker_in_the_light_theme() {
+        let p = palettes(Some([200, 100, 50]));
+        assert_eq!(p.dark.accent, Color32::from_rgb(200, 100, 50));
+        assert_eq!(p.light.accent, Color32::from_rgb(160, 80, 40));
+        assert_eq!(p.dark.panel, PALETTES.dark.panel);
+    }
 }

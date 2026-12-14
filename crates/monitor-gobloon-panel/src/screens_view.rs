@@ -1,4 +1,4 @@
-//! The Screens view: the filter, then one card per screen (sleep, signal, HDR, the monitor's
+//! The Screens view: one card per screen (sleep, signal, HDR, the monitor's
 //! own controls, sleep options).
 
 use eframe::egui::{self, RichText, Vec2};
@@ -6,7 +6,7 @@ use gob_i18n::I18n;
 use gob_ui::icon as glyph;
 use mg_core::ipc::{Choice, Command, Level, ScreenStatus};
 use mg_core::settings::{AUTO_SLEEP, BLACK_TO_STANDBY, step};
-use mg_core::{Action, Filter, SleepHow, vcp};
+use mg_core::{Action, SleepHow, vcp};
 
 use crate::App;
 
@@ -30,17 +30,12 @@ fn clock(secs: u64) -> String {
 }
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    filter_row(app, ui);
-    ui.add_space(gob_ui::SPACE_S);
     let Some(status) = app.status.clone() else {
         return;
     };
-    egui::ScrollArea::vertical()
+    let out = egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            if status.filter_whole_desktop && app.settings.filter != Filter::Off {
-                hint(ui, glyph::INFO, &app.i18n.tr("filter-desktop"), false);
-            }
             if status.screens.is_empty() {
                 ui.label(app.i18n.tr("panel-no-screens"));
             }
@@ -49,38 +44,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_space(gob_ui::SPACE_S);
             }
         });
-}
-
-fn filter_row(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
-        let mut changed = false;
-        for (f, g, key) in [
-            (Filter::Off, glyph::CIRCLE_DASHED, "filter-off"),
-            (Filter::Red, glyph::MOON, "filter-red"),
-            (Filter::Warm, glyph::LAMP, "filter-warm"),
-        ] {
-            if gob_ui::tab(ui, app.settings.filter == f, g, &app.i18n.tr(key)).clicked()
-                && app.settings.filter != f
-            {
-                app.settings.filter = f;
-                changed = true;
-            }
-        }
-        if changed {
-            app.save();
-        }
-    });
-    if app.settings.filter != Filter::Off {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(glyph::DROP_HALF).size(gob_ui::ICON_SIZE))
-                .on_hover_text(app.i18n.tr("filter-strength"));
-            ui.spacing_mut().slider_width = ui.available_width() - 90.0;
-            let r = gob_ui::slider(ui, &mut app.settings.filter_strength, 10..=100, 5.0, " %");
-            if r.drag_stopped() || (r.changed() && !r.dragged()) {
-                app.save();
-            }
-        });
-    }
+    app.fit = Some((out.inner_rect.height(), out.content_size.y));
 }
 
 fn hint(ui: &mut egui::Ui, g: &str, text: &str, warn: bool) {
@@ -158,6 +122,10 @@ fn card(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus, taken: &[String]) {
                 if let Some(b) = s.bits {
                     line.push_str(&format!(" · {b}-bit"));
                 }
+                if let Some(e) = s.encoding {
+                    line.push_str(" · ");
+                    line.push_str(e.label());
+                }
                 ui.label(RichText::new(line).small().weak());
                 if app.settings.signal_check && !sig.is_fine() {
                     gob_ui::warn_mark(ui, glyph::WARNING, &signal_text(i18n, &sig));
@@ -180,13 +148,14 @@ fn card(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus, taken: &[String]) {
                     }
                 });
             });
-            if app.settings.signal_check && sig.hz.is_some() {
+            if app.settings.signal_check && !sig.is_fine() {
                 ui.horizontal_wrapped(|ui| {
                     let warn = ui.visuals().warn_fg_color;
                     ui.label(RichText::new(signal_text(i18n, &sig)).small().color(warn));
-                    if ui
-                        .link(RichText::new(i18n.tr("screen-best")).small())
-                        .clicked()
+                    if sig.hz.is_some()
+                        && ui
+                            .link(RichText::new(i18n.tr("screen-best")).small())
+                            .clicked()
                     {
                         app.send(&Command::BestMode { key: s.key.clone() });
                     }
@@ -263,20 +232,7 @@ fn card(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus, taken: &[String]) {
 }
 
 fn signal_text(i18n: &I18n, sig: &mg_core::ipc::Signal) -> String {
-    let mut parts = Vec::new();
-    if let Some((now, best)) = sig.hz {
-        parts.push(i18n.trf("signal-hz", &[("now", now.into()), ("best", best.into())]));
-    }
-    if let Some((now, best)) = sig.bits {
-        parts.push(i18n.trf(
-            "signal-bits",
-            &[
-                ("now", u32::from(now).into()),
-                ("best", u32::from(best).into()),
-            ],
-        ));
-    }
-    parts.join(". ")
+    mg_app::signal_lines(i18n, sig).join(". ")
 }
 
 /// Brightness, contrast, volume, input and colour preset over DDC/CI.
@@ -343,9 +299,6 @@ fn controls(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus) {
             sends.push((vcp::COLOR_PRESET, u32::from(v)));
         }
     });
-    if app.settings.filter != Filter::Off && s.hdr_on && app.settings.screen(&s.key).filter {
-        hint(ui, glyph::WARNING, &i18n.tr("filter-hdr"), true);
-    }
     for (code, value) in sends {
         app.send(&Command::Vcp {
             key: s.key.clone(),
@@ -503,9 +456,6 @@ fn sleep_options(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus) {
                 stepper(ui, &mut set.black_to_standby, BLACK_TO_STANDBY, i18n);
                 ui.end_row();
             }
-            ui.label(i18n.tr("screen-use-filter"));
-            ui.add(gob_ui::switch(&mut set.filter, ""));
-            ui.end_row();
         });
     if set != before {
         *app.settings.screen_mut(&s.key) = set;

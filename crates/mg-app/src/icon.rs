@@ -7,8 +7,6 @@ pub enum Look {
     Awake,
     /// A screen is asleep.
     Asleep,
-    Red,
-    Warm,
 }
 
 /// Square RGBA pixels.
@@ -45,10 +43,6 @@ const AWAKE: Set = tray_pngs!("awake");
 const AWAKE_WARN: Set = tray_pngs!("awake-warn");
 const ASLEEP: Set = tray_pngs!("asleep");
 const ASLEEP_WARN: Set = tray_pngs!("asleep-warn");
-const RED: Set = tray_pngs!("red");
-const RED_WARN: Set = tray_pngs!("red-warn");
-const WARM: Set = tray_pngs!("warm");
-const WARM_WARN: Set = tray_pngs!("warm-warn");
 const LOGO_64: &[u8] = include_bytes!("../../../assets/icon/MonitorGobloon-64.png");
 const LOGO_256: &[u8] = include_bytes!("../../../assets/icon/MonitorGobloon-256.png");
 
@@ -73,10 +67,6 @@ pub fn tray(look: Look, warn: bool, size: u32) -> Image {
         (Look::Awake, true) => &AWAKE_WARN,
         (Look::Asleep, false) => &ASLEEP,
         (Look::Asleep, true) => &ASLEEP_WARN,
-        (Look::Red, false) => &RED,
-        (Look::Red, true) => &RED_WARN,
-        (Look::Warm, false) => &WARM,
-        (Look::Warm, true) => &WARM_WARN,
     };
     let (_, bytes) = set
         .iter()
@@ -97,7 +87,7 @@ mod tests {
 
     #[test]
     fn images_decode_to_rgba() {
-        for look in [Look::Awake, Look::Asleep, Look::Red, Look::Warm] {
+        for look in [Look::Awake, Look::Asleep] {
             for warn in [false, true] {
                 for size in [16, 20, 24, 32] {
                     let img = tray(look, warn, size);

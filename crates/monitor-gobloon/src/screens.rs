@@ -1,5 +1,5 @@
-//! The tray's state: every screen with its clock, black overlay and DDC/CI values; the filter,
-//! hotkeys and auto-sleep; and what the panel is told.
+//! The tray's state: every screen with its clock, black overlay and DDC/CI values; hotkeys and
+//! auto-sleep; and what the panel is told.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -10,12 +10,13 @@ use gob_i18n::I18n;
 use mg_app::icon::Look;
 use mg_core::ipc::{self, Command, Ddc, ScreenStatus, Status};
 use mg_core::sleep::{Clock, Due};
-use mg_core::{Action, Filter, Hotkey, Settings, SleepHow, filter, vcp};
+use mg_core::{Action, Hotkey, Settings, SleepHow, vcp};
+use mg_platform::Rect;
 use mg_platform::display::{self, Display};
 use mg_platform::looper::{Event, Host};
 use mg_platform::overlay::Overlay;
-use mg_platform::{Rect, gamma};
 
+use crate::update::{self, Updater};
 use crate::worker::{self, Job, Results};
 
 const TIMER_TICK: usize = 1;
@@ -38,17 +39,21 @@ pub struct App<'a> {
     screens: Vec<Screen>,
     start: Instant,
     panel_open: bool,
+    /// When the panel last said Bye: a click on the tray icon that closed it (by taking the
+    /// focus) must not open it again.
+    panel_closed: Option<std::time::Instant>,
+    /// The last CPU time sample, for the panel's usage line.
+    cpu_sample: Option<(std::time::Instant, u64)>,
     hotkeys_paused: bool,
     hotkeys_taken: Vec<String>,
     registered: Vec<i32>,
     last_input: u32,
     jobs: Sender<Job>,
     results: Results,
-    /// The filter is drawn over the whole desktop (a ramp was refused).
-    desktop_effect: bool,
     /// Screens whose weak signal was already told this run.
     warned: HashSet<String>,
     timer_ms: u32,
+    updater: Updater,
 }
 
 fn now_secs(start: Instant) -> u64 {
@@ -68,20 +73,24 @@ impl<'a> App<'a> {
             screens: Vec::new(),
             start: Instant::now(),
             panel_open: false,
+            panel_closed: None,
+            cpu_sample: None,
             hotkeys_paused: false,
             hotkeys_taken: Vec::new(),
             registered: Vec::new(),
             last_input: display::input_ticks().1,
             jobs,
             results,
-            desktop_effect: false,
             warned: HashSet::new(),
             timer_ms: 0,
+            updater: Updater::new(host.waker()),
         };
         app.refresh_displays();
         app.register_hotkeys();
-        app.apply_filter();
         app.schedule();
+        if app.settings.check_updates && update::enabled() {
+            app.updater.check(true, app.settings.update_channel);
+        }
         app
     }
 
@@ -108,12 +117,10 @@ impl<'a> App<'a> {
             Event::DisplayChanged => self.host.set_timer(TIMER_DISPLAYS, 700),
             Event::Resumed => {
                 self.refresh_displays();
-                self.apply_filter();
             }
             Event::Timer(TIMER_DISPLAYS) => {
                 self.host.kill_timer(TIMER_DISPLAYS);
                 self.refresh_displays();
-                self.apply_filter();
                 self.push_status();
             }
             Event::Timer(_) => self.tick(),
@@ -139,7 +146,10 @@ impl<'a> App<'a> {
                     }
                 }
             }
-            Event::Wake => self.take_results(),
+            Event::Wake => {
+                self.take_results();
+                self.poll_update();
+            }
             Event::Pumped => {}
         }
     }
@@ -148,12 +158,14 @@ impl<'a> App<'a> {
         match c {
             Command::Hello => {
                 self.panel_open = true;
+                self.cpu_sample = None;
                 self.read_all_ddc();
                 self.schedule();
                 self.push_status();
             }
             Command::Bye => {
                 self.panel_open = false;
+                self.panel_closed = Some(std::time::Instant::now());
                 if self.hotkeys_paused {
                     self.hotkeys_paused = false;
                     self.register_hotkeys();
@@ -192,10 +204,13 @@ impl<'a> App<'a> {
                 }
             }
             Command::Reload => {
+                let channel = self.settings.update_channel;
                 self.settings = mg_app::load_settings(&self.dir);
+                if self.settings.update_channel != channel {
+                    self.updater.forget();
+                }
                 mg_app::set_language(&mut self.i18n, &self.settings.language);
                 self.register_hotkeys();
-                self.apply_filter();
                 for s in &self.screens {
                     if let Some(o) = &s.overlay {
                         o.set_hide_cursor(self.settings.hide_cursor);
@@ -203,6 +218,8 @@ impl<'a> App<'a> {
                 }
                 self.schedule();
             }
+            Command::CheckUpdate => self.updater.check(false, self.settings.update_channel),
+            Command::InstallUpdate => self.updater.download(),
             Command::PauseHotkeys { on } => {
                 // Unregistered meanwhile: a registered hotkey never reaches the panel.
                 self.hotkeys_paused = on;
@@ -231,7 +248,6 @@ impl<'a> App<'a> {
             }
             Action::SleepOthers => self.sleep_others(),
             Action::WakeAll => self.wake_all(),
-            Action::FilterCycle => self.set_filter(self.settings.filter.next()),
             Action::HdrToggle => {
                 if let Some(i) = self.cursor_screen() {
                     let on = !self.screens[i].d.hdr_on;
@@ -423,6 +439,12 @@ impl<'a> App<'a> {
         self.push_status();
     }
 
+    /// The panel closed a moment ago (the click that took its focus).
+    pub fn panel_just_closed(&self) -> bool {
+        self.panel_closed
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(400))
+    }
+
     fn set_hdr(&mut self, i: usize, on: bool) {
         if !display::set_hdr(&self.screens[i].d, on) {
             log::warn!(
@@ -432,7 +454,6 @@ impl<'a> App<'a> {
             );
         }
         self.refresh_displays();
-        self.apply_filter();
     }
 
     fn set_vcp(&mut self, i: usize, code: u8, value: u32) {
@@ -467,43 +488,6 @@ impl<'a> App<'a> {
             code,
             value,
         });
-    }
-
-    // ---- filter ----
-
-    pub fn set_filter(&mut self, f: Filter) {
-        self.settings.filter = f;
-        if let Err(e) = mg_app::save_settings(&self.dir, &self.settings) {
-            log::warn!("settings not saved: {e}");
-        }
-        self.apply_filter();
-        self.push_status();
-    }
-
-    /// Gamma ramps per screen; where Windows refuses one, the desktop colour effect instead.
-    fn apply_filter(&mut self) {
-        let gains = filter::gains(self.settings.filter, self.settings.strength());
-        let identity = filter::ramp([1.0; 3]);
-        let mut refused = false;
-        for s in &self.screens {
-            let on = self.settings.filter != Filter::Off && self.settings.screen(&s.d.key).filter;
-            let ramp = if on { filter::ramp(gains) } else { identity };
-            if !gamma::set_ramp(&s.d.gdi, &ramp) && on {
-                refused = true;
-            }
-        }
-        if refused {
-            for s in &self.screens {
-                gamma::set_ramp(&s.d.gdi, &identity);
-            }
-            if !self.desktop_effect {
-                log::info!("a gamma ramp was refused: the filter tints the whole desktop");
-            }
-            self.desktop_effect = gamma::set_desktop_effect(&filter::matrix(gains));
-        } else if self.desktop_effect {
-            gamma::set_desktop_effect(&filter::matrix([1.0; 3]));
-            self.desktop_effect = false;
-        }
     }
 
     // ---- hotkeys ----
@@ -617,6 +601,7 @@ impl<'a> App<'a> {
                     best_hz: s.d.best_hz,
                     bits: s.d.bits,
                     best_bits: s.d.best_bits,
+                    encoding: s.d.encoding,
                     hdr_supported: s.d.hdr_supported,
                     hdr_on: s.d.hdr_on,
                     ddc: s.ddc.clone(),
@@ -628,16 +613,67 @@ impl<'a> App<'a> {
                     idle_secs: s.clock.idle(now),
                 })
                 .collect(),
-            filter: self.settings.filter,
-            filter_whole_desktop: self.desktop_effect,
             hotkeys_taken: self.hotkeys_taken.clone(),
+            usage: Default::default(),
+            update: self.updater.state(),
         }
     }
 
+    /// A finished update check or download: the panel hears of it, a downloaded update is
+    /// installed and the tray closes for it.
+    fn poll_update(&mut self) {
+        let (changed, prepared) = self.updater.poll();
+        if let Some(prepared) = prepared {
+            // The panel's files are replaced too: it goes first.
+            let _ = mg_platform::ipc::send(&mg_platform::ipc::panel_class(), "close");
+            // The installer waits for the tray's mutex.
+            mg_platform::release_instance();
+            match update::apply(&prepared) {
+                Ok(()) => {
+                    log::info!("update: closing for the new version");
+                    mg_platform::looper::quit();
+                    return;
+                }
+                Err(e) => {
+                    // Still running: hold the instance again.
+                    let _ = mg_platform::single_instance("tray");
+                    self.updater.failed(e);
+                }
+            }
+        }
+        if changed {
+            self.push_status();
+        }
+    }
+
+    /// Memory now and CPU since the last call.
+    fn usage(&mut self) -> mg_core::ipc::Usage {
+        let (memory, cpu) = mg_platform::process_usage();
+        let now = std::time::Instant::now();
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
+        let cpu_tenths = match self.cpu_sample {
+            Some((at, before)) => {
+                let wall = now.duration_since(at).as_secs_f64();
+                let used = cpu.saturating_sub(before) as f64 / 1e7;
+                if wall > 0.0 {
+                    (used / wall / cores * 1000.0).round() as u32
+                } else {
+                    0
+                }
+            }
+            None => 0,
+        };
+        self.cpu_sample = Some((now, cpu));
+        mg_core::ipc::Usage { memory, cpu_tenths }
+    }
+
     fn push_status(&mut self) {
-        if self.panel_open
-            && !mg_platform::ipc::send(&mg_platform::ipc::panel_class(), &self.status().to_json())
-        {
+        if !self.panel_open {
+            return;
+        }
+        let mut status = self.status();
+        status.usage = self.usage();
+        if !mg_platform::ipc::send(&mg_platform::ipc::panel_class(), &status.to_json()) {
             // The panel is gone without saying so.
             self.panel_open = false;
             if self.hotkeys_paused {
@@ -658,6 +694,7 @@ impl<'a> App<'a> {
                 best_hz: s.d.best_hz,
                 bits: s.d.bits,
                 best_bits: s.d.best_bits,
+                encoding: s.d.encoding,
                 ..Default::default()
             };
             let sig = st.signal();
@@ -666,22 +703,7 @@ impl<'a> App<'a> {
             }
             log::info!("screen {} runs below its best", s.d.number);
             if self.settings.signal_toast {
-                let mut lines = Vec::new();
-                if let Some((now, best)) = sig.hz {
-                    lines.push(
-                        self.i18n
-                            .trf("signal-hz", &[("now", now.into()), ("best", best.into())]),
-                    );
-                }
-                if let Some((now, best)) = sig.bits {
-                    lines.push(self.i18n.trf(
-                        "signal-bits",
-                        &[
-                            ("now", u32::from(now).into()),
-                            ("best", u32::from(best).into()),
-                        ],
-                    ));
-                }
+                let lines = mg_app::signal_lines(&self.i18n, &sig);
                 let name = mg_app::screen_name(&self.i18n, &s.d.name, s.d.port);
                 let title = self.i18n.trf(
                     "toast-signal",
@@ -694,7 +716,7 @@ impl<'a> App<'a> {
         }
     }
 
-    /// The tray goblin: a screen asleep, else the filter; the badge when a screen runs below
+    /// The tray goblin: asleep while a screen sleeps; the badge when a screen runs below
     /// its best.
     pub fn look(&self) -> (Look, bool) {
         let warn = self.settings.signal_check
@@ -704,6 +726,7 @@ impl<'a> App<'a> {
                     best_hz: s.d.best_hz,
                     bits: s.d.bits,
                     best_bits: s.d.best_bits,
+                    encoding: s.d.encoding,
                     ..Default::default()
                 }
                 .signal()
@@ -712,11 +735,7 @@ impl<'a> App<'a> {
         let look = if self.screens.iter().any(|s| s.clock.asleep.is_some()) {
             Look::Asleep
         } else {
-            match self.settings.filter {
-                Filter::Off => Look::Awake,
-                Filter::Red => Look::Red,
-                Filter::Warm => Look::Warm,
-            }
+            Look::Awake
         };
         (look, warn)
     }
@@ -738,16 +757,9 @@ impl<'a> App<'a> {
         )
     }
 
-    /// Before exit: every screen awake, colours as they were.
+    /// Before exit: every screen awake.
     pub fn shutdown(&mut self) {
         self.wake_all();
-        let identity = filter::ramp([1.0; 3]);
-        for s in &self.screens {
-            gamma::set_ramp(&s.d.gdi, &identity);
-        }
-        if self.desktop_effect {
-            gamma::set_desktop_effect(&filter::matrix([1.0; 3]));
-        }
         for id in self.registered.drain(..) {
             self.host.unregister_hotkey(id);
         }

@@ -86,8 +86,38 @@ pub fn run(target: &str, args: Option<&str>) {
 /// lives as long as the process; the installer looks for the tray's.
 pub fn single_instance(kind: &str) -> bool {
     let name = HSTRING::from(format!("MonitorGobloon.{kind}{}", debug_suffix()));
-    // SAFETY: a named mutex; the handle is kept for the process lifetime on purpose.
-    unsafe { CreateMutexW(None, true, &name).is_ok() && GetLastError() != ERROR_ALREADY_EXISTS }
+    // SAFETY: a named mutex; the handle is kept for the process lifetime on purpose (or until
+    // release_instance).
+    unsafe {
+        let Ok(h) = CreateMutexW(None, true, &name) else {
+            return false;
+        };
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            return false;
+        }
+        INSTANCE.store(h.0 as isize, std::sync::atomic::Ordering::Relaxed);
+        true
+    }
+}
+
+/// The mutex single_instance holds.
+static INSTANCE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Lets go of the single-instance mutex before the process ends: the installer of an update
+/// waits for it.
+pub fn release_instance() {
+    let h = INSTANCE.swap(0, std::sync::atomic::Ordering::Relaxed);
+    if h != 0 {
+        // SAFETY: the handle CreateMutexW gave, closed once.
+        unsafe {
+            let _ = windows::Win32::System::Threading::ReleaseMutex(
+                windows::Win32::Foundation::HANDLE(h as *mut _),
+            );
+            let _ = windows::Win32::Foundation::CloseHandle(windows::Win32::Foundation::HANDLE(
+                h as *mut _,
+            ));
+        }
+    }
 }
 
 fn set_string(subkey: &str, name: &str, value: &str) -> bool {
@@ -192,6 +222,44 @@ pub fn allow_foreground() {
 }
 
 /// The mouse pointer in physical pixels.
+/// This process's private bytes and total CPU time (100 ns units, kernel + user).
+pub fn process_usage() -> (u64, u64) {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let mut mem = PROCESS_MEMORY_COUNTERS_EX {
+        cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
+        ..Default::default()
+    };
+    let (mut c, mut e, mut k, mut u) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: the pseudo handle of this process and structs sized for the calls.
+    unsafe {
+        let p = GetCurrentProcess();
+        let _ = GetProcessMemoryInfo(
+            p,
+            (&mut mem as *mut PROCESS_MEMORY_COUNTERS_EX).cast(),
+            mem.cb,
+        );
+        let _ = GetProcessTimes(p, &mut c, &mut e, &mut k, &mut u);
+    }
+    let ft = |f: FILETIME| u64::from(f.dwHighDateTime) << 32 | u64::from(f.dwLowDateTime);
+    (mem.PrivateUsage as u64, ft(k) + ft(u))
+}
+
+/// A Windows key is held now (egui does not report it as a modifier on Windows).
+pub fn win_key_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LWIN, VK_RWIN};
+    // SAFETY: reads the key state, no pointers.
+    unsafe {
+        GetAsyncKeyState(i32::from(VK_LWIN.0)) < 0 || GetAsyncKeyState(i32::from(VK_RWIN.0)) < 0
+    }
+}
+
 pub fn cursor() -> (i32, i32) {
     let mut p = POINT::default();
     // SAFETY: writes one POINT.

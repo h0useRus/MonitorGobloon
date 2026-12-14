@@ -10,7 +10,7 @@ vm.runInNewContext(readFileSync('prototype/icons.js', 'utf8'), ctx);
 const c = ctx.MG.drafts.find(d => d.id === 'c-peeking');
 mkdirSync('assets/icon/tray', { recursive: true });
 writeFileSync('assets/icon/MonitorGobloon.svg', c.draw({ mode: 'awake' }) + '\n');
-for (const mode of ctx.MG.states) {
+for (const mode of ['awake', 'asleep']) {
   writeFileSync(`assets/icon/tray/${mode}.svg`, c.draw({ mode }) + '\n');
   writeFileSync(`assets/icon/tray/${mode}-warn.svg`, c.draw({ mode, warn: true }) + '\n');
 }

@@ -12,7 +12,6 @@ pub enum Action {
     SleepOthers,
     WakeAll,
     /// Off -> red -> warm -> off.
-    FilterCycle,
     /// HDR on or off on the screen under the pointer.
     HdrToggle,
     Brighter,
@@ -26,7 +25,6 @@ impl Action {
         v.extend([
             Action::SleepOthers,
             Action::WakeAll,
-            Action::FilterCycle,
             Action::HdrToggle,
             Action::Brighter,
             Action::Dimmer,
@@ -40,7 +38,6 @@ impl Action {
             Action::SleepScreen(n) => format!("sleep-{n}"),
             Action::SleepOthers => "sleep-others".into(),
             Action::WakeAll => "wake-all".into(),
-            Action::FilterCycle => "filter".into(),
             Action::HdrToggle => "hdr".into(),
             Action::Brighter => "brighter".into(),
             Action::Dimmer => "dimmer".into(),
@@ -49,19 +46,19 @@ impl Action {
 
     pub fn default_keys(self) -> &'static str {
         match self {
-            Action::SleepScreen(1) => "Ctrl+Alt+F1",
-            Action::SleepScreen(2) => "Ctrl+Alt+F2",
-            Action::SleepScreen(3) => "Ctrl+Alt+F3",
-            Action::SleepScreen(4) => "Ctrl+Alt+F4",
-            Action::SleepScreen(5) => "Ctrl+Alt+F5",
-            Action::SleepScreen(6) => "Ctrl+Alt+F6",
+            Action::SleepScreen(1) => "Alt+Win+F1",
+            Action::SleepScreen(2) => "Alt+Win+F2",
+            Action::SleepScreen(3) => "Alt+Win+F3",
+            Action::SleepScreen(4) => "Alt+Win+F4",
+            Action::SleepScreen(5) => "Alt+Win+F5",
+            Action::SleepScreen(6) => "Alt+Win+F6",
             Action::SleepScreen(_) => "",
-            Action::SleepOthers => "Ctrl+Alt+F12",
-            Action::WakeAll => "Ctrl+Alt+F11",
-            Action::FilterCycle => "Ctrl+Alt+R",
-            Action::HdrToggle => "Ctrl+Alt+H",
-            Action::Brighter => "Ctrl+Alt+PgUp",
-            Action::Dimmer => "Ctrl+Alt+PgDn",
+            Action::SleepOthers => "Alt+Win+F12",
+            Action::WakeAll => "Alt+Win+F11",
+            // Not Alt+Win+B: Windows' own HDR switch.
+            Action::HdrToggle => "Alt+Win+F10",
+            Action::Brighter => "Alt+Win+PgUp",
+            Action::Dimmer => "Alt+Win+PgDn",
         }
     }
 
@@ -71,7 +68,6 @@ impl Action {
             Action::SleepScreen(n) => i32::from(n),
             Action::SleepOthers => 100,
             Action::WakeAll => 101,
-            Action::FilterCycle => 102,
             Action::HdrToggle => 103,
             Action::Brighter => 104,
             Action::Dimmer => 105,
@@ -238,7 +234,7 @@ mod tests {
             "Ctrl+Alt+F1",
             "Ctrl+Alt+PgUp",
             "Shift+Win+A",
-            "Ctrl+Alt+R",
+            "Alt+Win+F10",
             "Alt+5",
             "Ctrl+[",
         ] {
@@ -251,6 +247,19 @@ mod tests {
         assert_eq!(Hotkey::parse(""), None);
         assert_eq!(Hotkey::parse("Ctrl+Nope"), None);
         assert_eq!(Hotkey::parse("Hyper+A"), None);
+    }
+
+    #[test]
+    fn defaults_use_win() {
+        for a in Action::all() {
+            let k = Hotkey::parse(a.default_keys()).unwrap();
+            assert!(k.alt && k.win && !k.ctrl && !k.shift, "{a:?}");
+        }
+        // Distinct keys.
+        let mut all: Vec<_> = Action::all().iter().map(|a| a.default_keys()).collect();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), Action::all().len());
     }
 
     #[test]

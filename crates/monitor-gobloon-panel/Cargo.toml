@@ -1,6 +1,6 @@
 [package]
 name = "monitor-gobloon-panel"
-description = "Monitor Gobloon's panel: every screen, the filter and the settings in one small window next to the tray. A separate process, started from the tray, so the tray stays light"
+description = "Monitor Gobloon's panel: every screen and the settings in one small window next to the tray. A separate process, started from the tray, so the tray stays light"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

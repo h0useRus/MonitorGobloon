@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monitor Gobloon: sleep one monitor, keep the others on</title>
-  <meta name="description" content="Free tray app for Windows that sleeps one monitor while the others stay on, without moving your windows. Real brightness, contrast, volume and input per screen, HDR on/off, a red or warm filter, a signal check and hotkeys. No account, no telemetry.">
+  <meta name="description" content="Free tray app for Windows that sleeps one monitor while the others stay on, without moving your windows. Real brightness, contrast, volume and input per screen, HDR on/off, a signal check and hotkeys. No account, no telemetry.">
   <link rel="canonical" href="https://h0userus.github.io/monitor-gobloon/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Monitor Gobloon">
   <meta property="og:title" content="Monitor Gobloon: sleep one monitor, keep the others on">
-  <meta property="og:description" content="Sleep a single screen by hand or after a set time, without your windows moving. Brightness, input, HDR and a red filter per screen, in one panel in the tray.">
+  <meta property="og:description" content="Sleep a single screen by hand or after a set time, without your windows moving. Brightness, input and HDR per screen, in one panel in the tray.">
   <meta property="og:url" content="https://h0userus.github.io/monitor-gobloon/">
   <meta property="og:locale" content="en_US">
   <meta property="og:image" content="https://h0userus.github.io/monitor-gobloon/img/icon-256.png">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Monitor Gobloon: sleep one monitor, keep the others on">
-  <meta name="twitter:description" content="Sleep a single screen by hand or after a set time, without your windows moving. Brightness, input, HDR and a red filter per screen.">
+  <meta name="twitter:description" content="Sleep a single screen by hand or after a set time, without your windows moving. Brightness, input and HDR per screen.">
   <meta name="twitter:image" content="https://h0userus.github.io/monitor-gobloon/img/icon-256.png">
   <meta name="author" content="Denis Ibragimov">
   <meta name="theme-color" content="#131209">
@@ -43,7 +43,7 @@
       "@id": "https://h0userus.github.io/monitor-gobloon/#app",
       "name": "Monitor Gobloon",
       "url": "https://h0userus.github.io/monitor-gobloon/",
-      "description": "Free tray app for Windows that sleeps one monitor while the others stay on, without moving your windows. Real brightness, contrast, volume and input per screen, HDR on/off, a red or warm filter, a signal check and hotkeys.",
+      "description": "Free tray app for Windows that sleeps one monitor while the others stay on, without moving your windows. Real brightness, contrast, volume and input per screen, HDR on/off, a signal check and hotkeys.",
       "applicationCategory": "UtilitiesApplication",
       "applicationSubCategory": "Monitor control",
       "operatingSystem": "Windows 10, Windows 11",
@@ -69,7 +69,6 @@
         "Real brightness, contrast and volume per screen over DDC/CI",
         "Input and colour preset per screen",
         "HDR on or off per screen",
-        "Red or warm filter",
         "Signal check for refresh rate and bit depth",
         "Hotkeys you can change"
       ],
@@ -223,23 +222,15 @@
           <div>
             <div class="benefit-icon"><i class="ph ph-pulse" aria-hidden="true"></i></div>
             <h3>HDR per screen, and a signal check</h3>
-            <p>Switch HDR on or off for each screen on its own. The signal check warns when a screen runs below its best refresh rate or bit depth, a common surprise after a driver update or a new cable, and one click switches it back to its best mode.</p>
+            <p>Switch HDR on or off for each screen on its own. The signal check warns when a screen runs below its best refresh rate or bit depth, or sends colour as YCbCr 4:2:2 or 4:2:0 instead of RGB (soft text): a common surprise after a driver update or a new cable. One click switches it back to its best refresh rate.</p>
           </div>
           <figure class="shot panel"><img src="img/signal.png" loading="lazy" width="400" height="165" alt="A warning on screen 2: runs at 100 Hz, 144 Hz is available; 8-bit colour, 10-bit is available; with a Switch to best link"></figure>
-        </article>
-        <article class="benefit flip reveal">
-          <div>
-            <div class="benefit-icon"><i class="ph ph-moon" aria-hidden="true"></i></div>
-            <h3>Red or warm in the evening</h3>
-            <p>A red filter takes the blue and green out of every screen, a warm one just the edge of it. Switch to red in the evening to wind down before sleep. The strength is yours to set, and a hotkey cycles off, red and warm.</p>
-          </div>
-          <figure class="shot panel"><img src="img/filter.png" loading="lazy" width="400" height="95" alt="The filter buttons No filter, Red and Warm at the top of the panel"></figure>
         </article>
         <article class="benefit reveal">
           <div>
             <div class="benefit-icon"><i class="ph ph-keyboard" aria-hidden="true"></i></div>
             <h3>Hotkeys you can change</h3>
-            <p>Sleep or wake each screen, sleep the others, wake all, cycle the filter, switch HDR and set brightness, all from the keyboard. Click a hotkey and press the new combination; a key another program already uses gets a warning.</p>
+            <p>Sleep or wake each screen, sleep the others, wake all, switch HDR and set brightness, all from the keyboard. Click a hotkey and press the new combination; a key another program already uses gets a warning.</p>
           </div>
           <figure class="shot panel"><img src="img/hotkeys.png" loading="lazy" width="400" height="620" alt="The hotkeys list: sleep or wake screens 1 to 6, sleep all other screens, wake all, filter, HDR, brighter and dimmer"></figure>
         </article>
@@ -247,7 +238,7 @@
           <div>
             <div class="benefit-icon"><i class="ph ph-shield-check" aria-hidden="true"></i></div>
             <h3>No account, no telemetry</h3>
-            <p>Monitor Gobloon makes no network connections at all. Settings stay in one small file on your computer, and the panel closes completely when you click away, so the tray app stays tiny.</p>
+            <p>Monitor Gobloon only contacts GitHub to look for a new version, and you can turn that off. Settings stay in one small file on your computer, and the panel closes completely when you click away, so the tray app stays tiny.</p>
             <ul class="ticks">
               <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Starts with Windows if you want</span></li>
               <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Dark and light themes, English and Russian</span></li>
@@ -271,11 +262,11 @@
           </li>
           <li class="card">
             <h3>Click the goblin</h3>
-            <p>The goblin peeking over a monitor sits in the tray. A click opens the panel with every screen; a right click has sleep others, wake all and the filter.</p>
+            <p>The goblin peeking over a monitor sits in the tray. A click opens the panel with every screen; a right click has sleep others and wake all.</p>
           </li>
           <li class="card">
             <h3>Set each screen</h3>
-            <p>Choose how it sleeps and after how long, then forget about it. The goblin closes its eyes while a screen sleeps, and turns red with the filter.</p>
+            <p>Choose how it sleeps and after how long, then forget about it. The goblin closes its eyes while a screen sleeps.</p>
           </li>
         </ol>
       </div>
@@ -303,10 +294,6 @@
           <details>
             <summary>Does it help against OLED burn-in?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
             <div class="answer"><p>Sleeping a screen you are not looking at is the simplest protection: set it to sleep after a few minutes without use, and it wakes when you need it. The black screen is real black on an OLED: its pixels are off.</p></div>
-          </details>
-          <details>
-            <summary>Why does the filter not show with HDR on?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>Windows ignores colour ramps on a screen in HDR. Monitor Gobloon then tints the whole desktop instead, and the panel tells you so.</p></div>
           </details>
           <details>
             <summary>Why does Windows SmartScreen warn on the first start?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>

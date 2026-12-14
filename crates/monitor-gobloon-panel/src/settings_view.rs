@@ -1,4 +1,5 @@
-//! Settings: the Hotkeys tab (every action, click to record new keys) and the General tab.
+//! Settings: the Hotkeys tab (every action, click to record new keys), the General tab and
+//! the About tab (about_view.rs).
 
 use eframe::egui::{self, Key, RichText};
 use gob_ui::icon as glyph;
@@ -30,14 +31,30 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             stop_recording(app);
             app.view = View::General;
         }
+        if gob_ui::tab(
+            ui,
+            app.view == View::About,
+            glyph::INFO,
+            &app.i18n.tr("settings-about"),
+        )
+        .clicked()
+        {
+            stop_recording(app);
+            app.view = View::About;
+        }
     });
     ui.add_space(gob_ui::SPACE_S);
-    egui::ScrollArea::vertical()
+    let out = egui::ScrollArea::vertical()
         .auto_shrink([false, false])
-        .show(ui, |ui| match app.view {
-            View::Hotkeys => hotkeys(app, ui),
-            _ => general(app, ui),
+        .show(ui, |ui| {
+            match app.view {
+                View::Hotkeys => hotkeys(app, ui),
+                View::About => crate::about_view::show(app, ui),
+                _ => general(app, ui),
+            }
+            ui.add_space(gob_ui::SPACE_S);
         });
+    app.fit = Some((out.inner_rect.height(), out.content_size.y));
 }
 
 fn caption(app: &App, a: Action) -> String {
@@ -127,6 +144,9 @@ fn hotkeys(app: &mut App, ui: &mut egui::Ui) {
                     if modifiers.shift {
                         parts.push("Shift".to_string());
                     }
+                    if mg_platform::win_key_down() {
+                        parts.push("Win".to_string());
+                    }
                     parts.push(name);
                     if let Some(k) = Hotkey::parse(&parts.join("+")) {
                         app.settings.set_hotkey(action, &k.to_string());
@@ -205,6 +225,7 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
         (&mut s.fullscreen_is_use, "settings-fullscreen"),
         (&mut s.signal_check, "settings-signal"),
         (&mut s.signal_toast, "settings-signal-toast"),
+        (&mut s.check_updates, "settings-check-updates"),
     ] {
         changed |= ui.add(gob_ui::switch(value, app.i18n.tr(key))).changed();
         ui.add_space(gob_ui::SPACE_XS);
@@ -233,6 +254,28 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
                         });
                         changed = true;
                     }
+                }
+            });
+            ui.end_row();
+            ui.label(app.i18n.tr("settings-accent"));
+            ui.horizontal(|ui| {
+                let mut rgb = app.settings.accent.unwrap_or(crate::DEFAULT_ACCENT);
+                if gob_ui::color_button(ui, &mut rgb, &app.i18n.tr("settings-accent")).changed() {
+                    app.settings.accent = (rgb != crate::DEFAULT_ACCENT).then_some(rgb);
+                    crate::apply_style(ui.ctx(), &app.settings);
+                    app.accent_unsaved = true;
+                }
+                if gob_ui::icon_button(
+                    ui,
+                    app.settings.accent.is_some(),
+                    glyph::ARROW_COUNTER_CLOCKWISE,
+                    &app.i18n.tr("settings-accent-reset"),
+                )
+                .clicked()
+                {
+                    app.settings.accent = None;
+                    crate::apply_style(ui.ctx(), &app.settings);
+                    changed = true;
                 }
             });
             ui.end_row();
@@ -267,6 +310,11 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
             }
             ui.end_row();
         });
+    // The picker changes the colour on every frame of a drag: saved once it is let go.
+    if app.accent_unsaved && !ui.input(|i| i.pointer.any_down()) {
+        app.accent_unsaved = false;
+        changed = true;
+    }
     if changed {
         app.save();
     }

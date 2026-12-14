@@ -1,7 +1,7 @@
 //! Sample screens for screenshots (MONITOR_GOBLOON_DEMO=1): two ultrawides over DisplayPort, one
 //! below its best mode, and a laptop screen without DDC/CI, asleep.
 
-use mg_core::ipc::{Asleep, Choice, Ddc, Level, Port, ScreenStatus, Status};
+use mg_core::ipc::{Asleep, Choice, Ddc, Encoding, Level, Port, ScreenStatus, Status, Usage};
 
 fn dell(n: u8, primary: bool, hz: u32, bits: u8) -> ScreenStatus {
     ScreenStatus {
@@ -16,6 +16,7 @@ fn dell(n: u8, primary: bool, hz: u32, bits: u8) -> ScreenStatus {
         best_hz: 144,
         bits: Some(bits),
         best_bits: Some(10),
+        encoding: Some(Encoding::Rgb),
         hdr_supported: true,
         hdr_on: true,
         ddc: Some(Ddc {
@@ -69,6 +70,13 @@ pub fn status() -> Status {
     };
     Status {
         screens: vec![dell(1, false, 144, 10), dell(2, true, 100, 8), laptop],
+        usage: Usage {
+            memory: 2_830_000,
+            cpu_tenths: 0,
+        },
+        update: mg_core::ipc::UpdateState::Available {
+            version: "0.2.0".into(),
+        },
         ..Default::default()
     }
 }

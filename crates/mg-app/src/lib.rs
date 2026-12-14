@@ -113,6 +113,27 @@ pub fn preset_name(i18n: &I18n, value: u16) -> String {
     }
 }
 
+/// What is below its best, one sentence each.
+pub fn signal_lines(i18n: &I18n, sig: &mg_core::ipc::Signal) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some((now, best)) = sig.hz {
+        lines.push(i18n.trf("signal-hz", &[("now", now.into()), ("best", best.into())]));
+    }
+    if let Some((now, best)) = sig.bits {
+        lines.push(i18n.trf(
+            "signal-bits",
+            &[
+                ("now", u32::from(now).into()),
+                ("best", u32::from(best).into()),
+            ],
+        ));
+    }
+    if let Some(e) = sig.subsampled {
+        lines.push(i18n.trf("signal-subsampled", &[("format", e.label().into())]));
+    }
+    lines
+}
+
 /// A screen's name for the user: its model, or "Built-in display".
 pub fn screen_name(i18n: &I18n, name: &str, port: Port) -> String {
     if name.is_empty() || port == Port::Internal && name.starts_with("DISPLAY") {
@@ -124,6 +145,23 @@ pub fn screen_name(i18n: &I18n, name: &str, port: Port) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// egui's built-in fonts lack arrows, bullets and other symbols: they show as boxes. Icons
+    /// come from the Phosphor font in code, never from the language files.
+    #[test]
+    fn texts_use_only_drawable_characters() {
+        for (code, text) in super::LANGUAGES {
+            for (n, line) in text.lines().enumerate() {
+                for c in line.chars() {
+                    let ok = c.is_ascii()
+                        || ('\u{00A0}'..='\u{024F}').contains(&c) // Latin
+                        || ('\u{0400}'..='\u{04FF}').contains(&c) // Cyrillic
+                        || matches!(c, '–' | '—' | '‘' | '’' | '“' | '”' | '…' | '·' | '«' | '»');
+                    assert!(ok, "{code}.ftl line {}: {c:?} has no glyph", n + 1);
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_language_has_every_key() {
         assert_eq!(gob_i18n::check_complete(super::LANGUAGES), Ok(()));
