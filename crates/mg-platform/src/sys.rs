@@ -1,0 +1,239 @@
+//! Small calls: start programs, one instance, autostart, toasts, the user's language, the tray
+//! icon size, the pointer, work areas and display scaling.
+
+use std::path::Path;
+
+use anyhow::Result;
+use windows::Data::Xml::Dom::XmlDocument;
+use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_SUCCESS, GetLastError, POINT, RECT};
+use windows::Win32::Globalization::GetUserDefaultLocaleName;
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+};
+use windows::Win32::System::Registry::{
+    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
+use windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI,
+    SetProcessDpiAwarenessContext,
+};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    ASFW_ANY, AllowSetForegroundWindow, GetCursorPos, GetSystemMetrics, SM_CXSMICON, SW_SHOWNORMAL,
+};
+use windows::core::{HSTRING, PCWSTR, w};
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "MonitorGobloon";
+const AUMID: &str = "h0useRus.MonitorGobloon";
+
+/// Debug builds use their own names, so they run next to an installed copy.
+pub fn debug_suffix() -> &'static str {
+    if cfg!(debug_assertions) { ".debug" } else { "" }
+}
+
+/// A rectangle in physical pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    pub(crate) fn from_win(r: RECT) -> Rect {
+        Rect {
+            x: r.left,
+            y: r.top,
+            w: r.right - r.left,
+            h: r.bottom - r.top,
+        }
+    }
+
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        x >= self.x && y >= self.y && x < self.x + self.w && y < self.y + self.h
+    }
+}
+
+/// Opens a file, folder or link with its default program.
+pub fn open(target: &str) {
+    run(target, None);
+}
+
+/// Starts a program with optional arguments.
+pub fn run(target: &str, args: Option<&str>) {
+    let target = HSTRING::from(target);
+    let args = args.map(HSTRING::from);
+    let params = args.as_ref().map_or(PCWSTR::null(), |a| PCWSTR(a.as_ptr()));
+    // SAFETY: plain strings that outlive the call.
+    unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &target,
+            params,
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
+
+/// False when another copy of this process kind (`tray`, `panel`) already runs. The mutex
+/// lives as long as the process; the installer looks for the tray's.
+pub fn single_instance(kind: &str) -> bool {
+    let name = HSTRING::from(format!("MonitorGobloon.{kind}{}", debug_suffix()));
+    // SAFETY: a named mutex; the handle is kept for the process lifetime on purpose.
+    unsafe { CreateMutexW(None, true, &name).is_ok() && GetLastError() != ERROR_ALREADY_EXISTS }
+}
+
+fn set_string(subkey: &str, name: &str, value: &str) -> bool {
+    let data: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: the buffer is as long as the size passed.
+    unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(subkey),
+            &HSTRING::from(name),
+            REG_SZ.0,
+            Some(data.as_ptr().cast()),
+            (data.len() * 2) as u32,
+        ) == ERROR_SUCCESS
+    }
+}
+
+pub fn autostart() -> bool {
+    // SAFETY: only checks the value exists.
+    unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(RUN_KEY),
+            &HSTRING::from(RUN_VALUE),
+            RRF_RT_REG_SZ,
+            None,
+            None,
+            None,
+        ) == ERROR_SUCCESS
+    }
+}
+
+/// Starts `app` (the tray exe) with Windows, or stops that.
+pub fn set_autostart(app: &Path, on: bool) -> bool {
+    if on {
+        set_string(RUN_KEY, RUN_VALUE, &format!("\"{}\"", app.display()))
+    } else {
+        // SAFETY: deletes one value of the user's Run key.
+        unsafe {
+            RegDeleteKeyValueW(
+                HKEY_CURRENT_USER,
+                &HSTRING::from(RUN_KEY),
+                &HSTRING::from(RUN_VALUE),
+            ) == ERROR_SUCCESS
+        }
+    }
+}
+
+/// Toasts from an app without a Start menu shortcut need its name registered under the user's
+/// classes. Call once on the thread that shows toasts.
+pub fn init_toasts(display_name: &str) {
+    // SAFETY: WinRT for this thread.
+    unsafe {
+        let _ = RoInitialize(RO_INIT_MULTITHREADED);
+    }
+    let key = format!(r"Software\Classes\AppUserModelId\{AUMID}");
+    set_string(&key, "DisplayName", display_name);
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+pub fn toast(title: &str, lines: &[String]) -> Result<()> {
+    let mut texts = format!("<text>{}</text>", xml_escape(title));
+    for l in lines.iter().take(2) {
+        texts.push_str(&format!("<text>{}</text>", xml_escape(l)));
+    }
+    let xml = format!(
+        "<toast><visual><binding template=\"ToastGeneric\">{texts}</binding></visual></toast>"
+    );
+    let doc = XmlDocument::new()?;
+    doc.LoadXml(&HSTRING::from(xml))?;
+    let toast = ToastNotification::CreateToastNotification(&doc)?;
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?.Show(&toast)?;
+    Ok(())
+}
+
+/// The Windows display language as a two-letter code (`ru`, `en`).
+pub fn user_language() -> Option<String> {
+    let mut buf = [0u16; 85];
+    // SAFETY: the buffer is as long as the slice says.
+    let len = unsafe { GetUserDefaultLocaleName(&mut buf) };
+    let name = String::from_utf16_lossy(buf.get(..(len as usize).checked_sub(1)?)?);
+    name.split('-').next().map(str::to_lowercase)
+}
+
+/// The tray icon's size in pixels: 16 at 100 % scaling, 20 at 125 %, ...
+pub fn tray_icon_size() -> u32 {
+    // SAFETY: no arguments.
+    let size = unsafe { GetSystemMetrics(SM_CXSMICON) };
+    if size > 0 { size as u32 } else { 16 }
+}
+
+/// Lets a program we start next take the foreground (the user just clicked our tray).
+pub fn allow_foreground() {
+    // SAFETY: no arguments that matter.
+    let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+}
+
+/// The mouse pointer in physical pixels.
+pub fn cursor() -> (i32, i32) {
+    let mut p = POINT::default();
+    // SAFETY: writes one POINT.
+    let _ = unsafe { GetCursorPos(&mut p) };
+    (p.x, p.y)
+}
+
+/// The work area (without the taskbar) and the scale (1.0 = 96 DPI) of the screen at a point.
+pub fn work_area_at(x: i32, y: i32) -> (Rect, Rect, f32) {
+    // SAFETY: plain value queries.
+    unsafe {
+        let m = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        let _ = GetMonitorInfoW(m, &mut info);
+        let (mut dx, mut dy) = (96u32, 96u32);
+        let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
+        (
+            Rect::from_win(info.rcWork),
+            Rect::from_win(info.rcMonitor),
+            dx as f32 / 96.0,
+        )
+    }
+}
+
+/// UTF-16 with a trailing zero, for Win32 calls taking a PCWSTR.
+pub(crate) fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// A UTF-16 buffer up to its first zero.
+pub(crate) fn from_wide(buf: &[u16]) -> String {
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    String::from_utf16_lossy(&buf[..end])
+}
+
+/// Positions and sizes in physical pixels for this process (call first thing in main).
+pub fn dpi_aware() {
+    // SAFETY: a process-wide setting, before any window exists.
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+}

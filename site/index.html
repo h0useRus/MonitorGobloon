@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor Gobloon: sleep one monitor, keep the others on</title>
+  <meta name="description" content="Free tray app for Windows that sleeps one monitor while the others stay on, without moving your windows. Real brightness, contrast, volume and input per screen, HDR on/off, a red or warm filter, a signal check and hotkeys. No account, no telemetry.">
+  <link rel="canonical" href="https://h0userus.github.io/monitor-gobloon/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Monitor Gobloon">
+  <meta property="og:title" content="Monitor Gobloon: sleep one monitor, keep the others on">
+  <meta property="og:description" content="Sleep a single screen by hand or after a set time, without your windows moving. Brightness, input, HDR and a red filter per screen, in one panel in the tray.">
+  <meta property="og:url" content="https://h0userus.github.io/monitor-gobloon/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image" content="https://h0userus.github.io/monitor-gobloon/img/icon-256.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Monitor Gobloon: sleep one monitor, keep the others on">
+  <meta name="twitter:description" content="Sleep a single screen by hand or after a set time, without your windows moving. Brightness, input, HDR and a red filter per screen.">
+  <meta name="twitter:image" content="https://h0userus.github.io/monitor-gobloon/img/icon-256.png">
+  <meta name="author" content="Denis Ibragimov">
+  <meta name="theme-color" content="#131209">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icon-256.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+  <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://h0userus.github.io/monitor-gobloon/#website",
+      "url": "https://h0userus.github.io/monitor-gobloon/",
+      "name": "Monitor Gobloon",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://h0userus.github.io/monitor-gobloon/#app",
+      "name": "Monitor Gobloon",
+      "url": "https://h0userus.github.io/monitor-gobloon/",
+      "description": "Free tray app for Windows that sleeps one monitor while the others stay on, without moving your windows. Real brightness, contrast, volume and input per screen, HDR on/off, a red or warm filter, a signal check and hotkeys.",
+      "applicationCategory": "UtilitiesApplication",
+      "applicationSubCategory": "Monitor control",
+      "operatingSystem": "Windows 10, Windows 11",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "license": "https://opensource.org/licenses/MIT",
+      "downloadUrl": "https://github.com/h0useRus/MonitorGobloon/releases/latest",
+      "installUrl": "https://github.com/h0useRus/MonitorGobloon/releases/latest",
+      "codeRepository": "https://github.com/h0useRus/MonitorGobloon",
+      "screenshot": [
+        "https://h0userus.github.io/monitor-gobloon/img/panel.png",
+        "https://h0userus.github.io/monitor-gobloon/img/panel-light.png"
+      ],
+      "image": "https://h0userus.github.io/monitor-gobloon/img/icon-256.png",
+      "featureList": [
+        "Sleep one monitor while the others stay on",
+        "Black screen that stays connected, so windows do not move",
+        "Sleep automatically after a set time without use",
+        "Real brightness, contrast and volume per screen over DDC/CI",
+        "Input and colour preset per screen",
+        "HDR on or off per screen",
+        "Red or warm filter",
+        "Signal check for refresh rate and bit depth",
+        "Hotkeys you can change"
+      ],
+      "author": {
+        "@type": "Person",
+        "name": "Denis Ibragimov",
+        "url": "https://github.com/h0useRus"
+      },
+      "sameAs": [
+        "https://github.com/h0useRus/MonitorGobloon"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://h0userus.github.io/monitor-gobloon/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Monitor Gobloon free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the difference between Black and Standby?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Black covers the screen with black and keeps it connected, so Windows never moves your windows. Standby tells the monitor itself to sleep over DDC/CI; some monitors then drop off the connection and Windows rearranges the desktop. Black is the default, and it can switch to Standby after a while if your monitor keeps the connection."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why are brightness and input missing for one of my screens?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "They go over DDC/CI, which the monitor, the cable and the graphics card must all pass through. Switch DDC/CI on in the monitor's own menu. Laptop screens, many TVs and some docks and adapters do not offer it; sleeping, HDR, the filter and the signal check still work there."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it help against OLED burn-in?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sleeping a screen you are not looking at is the simplest protection: set it to sleep after a few minutes without use, and it wakes when you need it."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <script>
+    document.documentElement.classList.remove("no-js");
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="index.html" aria-label="Monitor Gobloon home">
+      <img src="img/icon.svg" alt="" width="24" height="24">
+      Monitor Gobloon
+    </a>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+    <a class="btn btn-white btn-sm nav-donate" href="https://www.paypal.com/paypalme/h0userus" rel="noopener">
+      <i class="ph-bold ph-heart" aria-hidden="true"></i> Donate
+    </a>
+    <a class="btn btn-primary btn-sm nav-cta" href="https://github.com/h0useRus/MonitorGobloon/releases/latest">
+      <i class="ph-bold ph-download-simple" aria-hidden="true"></i> Download
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu">
+      <span></span><span></span>
+    </button>
+  </nav>
+  <div class="menu" id="menu" aria-hidden="true">
+    <ul>
+      <li style="--i:0"><a href="#features">Features</a></li>
+      <li style="--i:1"><a href="#how">How it works</a></li>
+      <li style="--i:2"><a href="#faq">FAQ</a></li>
+      <li style="--i:3"><a class="btn btn-primary" href="https://github.com/h0useRus/MonitorGobloon/releases/latest"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Download for free</a></li>
+      <li style="--i:4"><a class="btn btn-white" href="https://www.paypal.com/paypalme/h0userus" rel="noopener"><i class="ph-bold ph-heart" aria-hidden="true"></i> Donate</a></li>
+    </ul>
+  </div>
+  <main id="main">
+    <!-- Hero -->
+    <header class="hero" id="top">
+      <div class="wrap">
+        <img class="hero-logo" src="img/icon.svg" width="160" height="160" alt="Monitor Gobloon logo, a green goblin peeking over a monitor">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Free, open source tray app for Windows</p>
+        <h1 class="gradient">Sleep one monitor.<br>Keep the others on.</h1>
+        <p class="sub">Windows turns all screens off at once, and unplugging one moves and resizes your windows. Monitor Gobloon sleeps just the screen you choose, and your windows stay exactly where they were.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" id="download" href="https://github.com/h0useRus/MonitorGobloon/releases/latest">
+            <i class="ph-bold ph-download-simple" aria-hidden="true"></i>
+            Download for free
+          </a>
+        </div>
+        <p class="hero-note">Windows installer or portable zip. MIT license, no account, no telemetry.</p>
+        <figure class="shot pair">
+          <img src="img/panel.png" width="400" height="720" fetchpriority="high" alt="Monitor Gobloon panel, dark theme: two DELL screens with sleep buttons, HDR switches, brightness, contrast and volume sliders, input and colour lists, and a signal warning on screen 2">
+          <img src="img/panel-light.png" width="400" height="720" alt="The same panel in the light theme">
+        </figure>
+      </div>
+    </header>
+    <!-- Tagline -->
+    <section class="tagline" aria-label="In short">
+      <div class="wrap">
+        <p data-reveal-words>One panel in the tray for every screen on your desk. Click, and the one you are not using goes dark.</p>
+      </div>
+    </section>
+    <!-- Features -->
+    <section id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Features</p>
+          <h2 id="features-title">Everything about your screens, in one small panel</h2>
+          <p>Written in Rust, it waits in the tray with no polling: it wakes only for a hotkey, a timer or a change on your desk.</p>
+        </div>
+        <article class="benefit reveal">
+          <div>
+            <div class="benefit-icon"><i class="ph ph-moon-stars" aria-hidden="true"></i></div>
+            <h3>Sleep a screen, by hand or on its own</h3>
+            <p>Press Sleep on a screen, or let it sleep after a set time without use. Great with an OLED, to help prevent burn-in. A full-screen game or film on it counts as use.</p>
+            <ul class="ticks">
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span><b>Black</b>: the screen stays connected, so windows never move</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span><b>Standby</b>: the monitor itself sleeps, and Black can turn into Standby after a while</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Sleep all screens but the one you work on, with one click or hotkey</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>A click on the black screen wakes it, if you want</span></li>
+            </ul>
+          </div>
+          <figure class="shot panel"><img src="img/sleep.png" loading="lazy" width="400" height="425" alt="A screen card: name, port and resolution, a Sleep button, the HDR switch, the awake status with idle time, and its hotkey"></figure>
+        </article>
+        <article class="benefit flip reveal">
+          <div>
+            <div class="benefit-icon"><i class="ph ph-sun" aria-hidden="true"></i></div>
+            <h3>Real brightness, not a dimmed picture</h3>
+            <p>Brightness, contrast and volume change in the monitor itself, over DDC/CI, like the buttons on its back. Each screen also gets its input (DisplayPort, HDMI, USB-C) and colour preset.</p>
+            <ul class="ticks">
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Only what your monitor offers is shown</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Brighter and dimmer hotkeys for the screen under the pointer</span></li>
+            </ul>
+          </div>
+          <figure class="shot panel"><img src="img/controls.png" loading="lazy" width="400" height="195" alt="Brightness, contrast and volume sliders, and the input and colour lists of a screen"></figure>
+        </article>
+        <article class="benefit reveal">
+          <div>
+            <div class="benefit-icon"><i class="ph ph-pulse" aria-hidden="true"></i></div>
+            <h3>HDR per screen, and a signal check</h3>
+            <p>Switch HDR on or off for each screen on its own. The signal check warns when a screen runs below its best refresh rate or bit depth, a common surprise after a driver update or a new cable, and one click switches it back to its best mode.</p>
+          </div>
+          <figure class="shot panel"><img src="img/signal.png" loading="lazy" width="400" height="165" alt="A warning on screen 2: runs at 100 Hz, 144 Hz is available; 8-bit colour, 10-bit is available; with a Switch to best link"></figure>
+        </article>
+        <article class="benefit flip reveal">
+          <div>
+            <div class="benefit-icon"><i class="ph ph-moon" aria-hidden="true"></i></div>
+            <h3>Red or warm in the evening</h3>
+            <p>A red filter takes the blue and green out of every screen, a warm one just the edge of it. Switch to red in the evening to wind down before sleep. The strength is yours to set, and a hotkey cycles off, red and warm.</p>
+          </div>
+          <figure class="shot panel"><img src="img/filter.png" loading="lazy" width="400" height="95" alt="The filter buttons No filter, Red and Warm at the top of the panel"></figure>
+        </article>
+        <article class="benefit reveal">
+          <div>
+            <div class="benefit-icon"><i class="ph ph-keyboard" aria-hidden="true"></i></div>
+            <h3>Hotkeys you can change</h3>
+            <p>Sleep or wake each screen, sleep the others, wake all, cycle the filter, switch HDR and set brightness, all from the keyboard. Click a hotkey and press the new combination; a key another program already uses gets a warning.</p>
+          </div>
+          <figure class="shot panel"><img src="img/hotkeys.png" loading="lazy" width="400" height="620" alt="The hotkeys list: sleep or wake screens 1 to 6, sleep all other screens, wake all, filter, HDR, brighter and dimmer"></figure>
+        </article>
+        <article class="benefit flip reveal">
+          <div>
+            <div class="benefit-icon"><i class="ph ph-shield-check" aria-hidden="true"></i></div>
+            <h3>No account, no telemetry</h3>
+            <p>Monitor Gobloon makes no network connections at all. Settings stay in one small file on your computer, and the panel closes completely when you click away, so the tray app stays tiny.</p>
+            <ul class="ticks">
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Starts with Windows if you want</span></li>
+              <li><i class="ph-bold ph-check" aria-hidden="true"></i><span>Dark and light themes, English and Russian</span></li>
+            </ul>
+          </div>
+          <figure class="shot panel"><img src="img/general.png" loading="lazy" width="400" height="440" alt="General settings: start with Windows, wake a black screen on click, hide the pointer, full-screen counts as use, signal check and notifications, theme and language"></figure>
+        </article>
+      </div>
+    </section>
+    <!-- How it works -->
+    <section id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">How it works</p>
+          <h2 id="how-title">Three steps, about a minute</h2>
+        </div>
+        <ol class="steps reveal">
+          <li class="card">
+            <h3>Install</h3>
+            <p>Run the installer, no administrator rights needed. Or unpack the portable zip anywhere and start it.</p>
+          </li>
+          <li class="card">
+            <h3>Click the goblin</h3>
+            <p>The goblin peeking over a monitor sits in the tray. A click opens the panel with every screen; a right click has sleep others, wake all and the filter.</p>
+          </li>
+          <li class="card">
+            <h3>Set each screen</h3>
+            <p>Choose how it sleeps and after how long, then forget about it. The goblin closes its eyes while a screen sleeps, and turns red with the filter.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+    <!-- FAQ -->
+    <section id="faq" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="section-head center reveal">
+          <p class="kicker">FAQ</p>
+          <h2 id="faq-title">Questions</h2>
+        </div>
+        <div class="faq reveal">
+          <details>
+            <summary>Is Monitor Gobloon free?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy.</p></div>
+          </details>
+          <details>
+            <summary>What is the difference between Black and Standby?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p><strong>Black</strong> covers the screen with black and keeps it connected, so Windows never moves your windows. <strong>Standby</strong> tells the monitor itself to sleep over DDC/CI; some monitors then drop off the connection and Windows rearranges the desktop. Black is the default, and it can switch to Standby after a while if your monitor keeps the connection.</p></div>
+          </details>
+          <details>
+            <summary>Why are brightness and input missing for one of my screens?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>They go over DDC/CI, which the monitor, the cable and the graphics card must all pass through. Switch DDC/CI on in the monitor's own menu. Laptop screens, many TVs and some docks and adapters do not offer it; sleeping, HDR, the filter and the signal check still work there.</p></div>
+          </details>
+          <details>
+            <summary>Does it help against OLED burn-in?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Sleeping a screen you are not looking at is the simplest protection: set it to sleep after a few minutes without use, and it wakes when you need it. The black screen is real black on an OLED: its pixels are off.</p></div>
+          </details>
+          <details>
+            <summary>Why does the filter not show with HDR on?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Windows ignores colour ramps on a screen in HDR. Monitor Gobloon then tints the whole desktop instead, and the panel tells you so.</p></div>
+          </details>
+          <details>
+            <summary>Why does Windows SmartScreen warn on the first start?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Code signing through SignPath is being set up, and new releases need some downloads before SmartScreen trusts them. Choose More info, then Run anyway.</p></div>
+          </details>
+          <details>
+            <summary>Can I try it without installing anything?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Use the portable zip: unpack it anywhere and start <code>MonitorGobloon.exe</code>. Its settings stay in the same folder. Delete the folder and it is gone.</p></div>
+          </details>
+          <details>
+            <summary>Which languages does it speak?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>English and Русский. Another language is one text file: copy <code>lang/en.ftl</code>, translate it and put it in the <code>lang</code> folder next to the program.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+    <!-- Support -->
+    <section class="support-section" aria-labelledby="support-title">
+      <div class="wrap">
+        <div class="support card reveal">
+          <div class="benefit-icon"><i class="ph ph-heart" aria-hidden="true"></i></div>
+          <div>
+            <h2 id="support-title">Free for everyone, kept going by donations</h2>
+            <p>Monitor Gobloon has no ads, no paid tier and no tracking. If it keeps your OLED young, a donation helps pay for the time that goes into every release.</p>
+          </div>
+        </div>
+        <div class="support card reveal">
+          <div class="benefit-icon"><i class="ph ph-chats-circle" aria-hidden="true"></i></div>
+          <div>
+            <h2>Join the community</h2>
+            <p>Ask questions, report bugs and hear about new releases first on the Gobloon Discord server.</p>
+          </div>
+          <a class="btn btn-ghost" href="https://discord.gg/8cd9APqwG4" rel="noopener">
+            <i class="ph-bold ph-discord-logo" aria-hidden="true"></i> Join on Discord
+          </a>
+        </div>
+      </div>
+    </section>
+    <!-- Final CTA -->
+    <section aria-labelledby="final-title">
+      <div class="wrap">
+        <div class="final reveal">
+          <h2 id="final-title" class="gradient">Rest the screen you are not using.</h2>
+          <p>Free, open source and portable if you want it.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/h0useRus/MonitorGobloon/releases/latest">
+              <i class="ph-bold ph-download-simple" aria-hidden="true"></i>
+              Download for free
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <div class="foot">
+        <div>
+          <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="24" height="24"> Monitor Gobloon</a>
+          <p>One of the Gobloon apps.</p>
+        </div>
+        <div>
+          <h3>Project</h3>
+          <ul>
+            <li><a href="https://github.com/h0useRus/MonitorGobloon/releases">Releases</a></li>
+            <li><a href="https://github.com/h0useRus/MonitorGobloon/issues">Report a bug</a></li>
+            <li><a href="https://github.com/h0useRus/MonitorGobloon">Source code</a></li>
+            <li><a href="https://discord.gg/8cd9APqwG4" rel="noopener">Discord</a></li>
+            <li><a href="https://www.paypal.com/paypalme/h0userus" rel="noopener">Donate with PayPal</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="https://github.com/h0useRus/MonitorGobloon/blob/main/LICENSE">License and terms (MIT)</a></li>
+            <li><a href="https://github.com/h0useRus/MonitorGobloon/blob/main/docs/CODE_SIGNING.md">Code signing policy</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="copyright">© 2026 Denis Ibragimov. Monitor Gobloon is released under the MIT license.</p>
+    </div>
+  </footer>
+  <script src="main.js" defer></script>
+</body>
+</html>

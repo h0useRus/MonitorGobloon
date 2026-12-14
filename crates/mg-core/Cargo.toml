@@ -1,0 +1,11 @@
+[package]
+name = "mg-core"
+description = "Monitor Gobloon: pure logic (settings, hotkeys, DDC/CI capabilities, EDID, filters, sleep timing, the messages between the tray and the panel)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true

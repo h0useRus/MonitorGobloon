@@ -1,0 +1,63 @@
+name: Something doesn't work
+description: Report a bug, a crash or something that behaves differently than it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time! A few details help a lot to find the cause quickly.
+        Not sure it is a bug? Asking on [Discord](https://discord.gg/8cd9APqwG4) first is fine too.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The panel's bottom right corner shows it, e.g. `0.2.0` or `0.2.0-alpha.12`.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Installed with
+      options:
+        - Installer
+        - Portable zip
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+      placeholder: Brightness on my second screen does not change when I move the slider…
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, as short as you can. "Every time" or "only sometimes" helps too.
+      placeholder: |
+        1. Open the panel
+        2. Move the brightness slider of screen 2
+    validations:
+      required: true
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screens and connections
+      description: Your monitors (model), how each is connected (DisplayPort, HDMI, USB-C, dock) and the graphics card.
+      placeholder: 2 × DELL S3422DWG on DisplayPort, NVIDIA RTX 4080
+  - type: textarea
+    id: files
+    attributes:
+      label: Log and screenshot
+      description: |
+        Drag files right into this box.
+        - **Log:** `MonitorGobloon.log` from `%APPDATA%\MonitorGobloon` (portable copies: next to the program).
+        - **Screenshot** of the panel, if something looks wrong.
+  - type: markdown
+    attributes:
+      value: |
+        The log holds your monitor models and nothing else personal. Have a quick look before attaching if you like.

@@ -1,0 +1,379 @@
+//! Monitor Gobloon's panel: one small window next to the tray icon with every screen, the
+//! filter and the settings. A process of its own, started by the tray and gone when closed (a
+//! click elsewhere, Esc, or the tray icon again), so egui's memory is freed. The tray owns the
+//! screens: the panel shows its status and sends it commands. Settings are saved on every
+//! change and the tray is told to read them again.
+
+// Release builds run without a console window.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod demo;
+mod screens_view;
+mod settings_view;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use eframe::egui::{self, Color32, RichText, Vec2};
+use gob_i18n::I18n;
+use gob_ui::{Palette, Palettes, icon as glyph};
+use mg_app::{APP_NAME, icon};
+use mg_core::ipc::{Command, Status};
+use mg_core::{Settings, Theme};
+
+/// Goblin green, as the other Gobloon apps.
+const PALETTES: Palettes = Palettes {
+    dark: Palette {
+        accent: Color32::from_rgb(0x8c, 0xc8, 0x2c),
+        panel: Color32::from_rgb(0x1b, 0x1d, 0x22),
+        window: Color32::from_rgb(0x23, 0x26, 0x2c),
+        faint: Color32::from_rgb(0x2a, 0x2d, 0x34),
+    },
+    light: Palette {
+        accent: Color32::from_rgb(0x6f, 0x9e, 0x1e),
+        panel: Color32::from_rgb(0xf4, 0xf5, 0xf7),
+        window: Color32::from_rgb(0xff, 0xff, 0xff),
+        faint: Color32::from_rgb(0xe8, 0xea, 0xee),
+    },
+};
+
+/// The panel's width in points; its height follows the screen.
+const WIDTH: f32 = 400.0;
+const MAX_HEIGHT: f32 = 720.0;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    Screens,
+    Hotkeys,
+    General,
+}
+
+/// What the listener thread hands over.
+#[derive(Default)]
+struct Inbox {
+    status: Option<Status>,
+    close: bool,
+}
+
+pub struct App {
+    pub i18n: I18n,
+    pub settings: Settings,
+    dir: PathBuf,
+    pub view: View,
+    logo: egui::TextureHandle,
+    inbox: Arc<Mutex<Inbox>>,
+    pub status: Option<Status>,
+    /// Sample screens, no tray (MONITOR_GOBLOON_DEMO=1, for screenshots).
+    pub demo: bool,
+    /// The panel had the focus once: losing it now closes the panel.
+    focused_once: bool,
+    /// Index into Action::all() of the hotkey being recorded.
+    pub recording: Option<usize>,
+    /// Screens whose sleep options are unfolded.
+    pub open_options: std::collections::HashSet<String>,
+    pub autostart: bool,
+}
+
+fn theme_preference(theme: Theme) -> egui::ThemePreference {
+    match theme {
+        Theme::System => egui::ThemePreference::System,
+        Theme::Light => egui::ThemePreference::Light,
+        Theme::Dark => egui::ThemePreference::Dark,
+    }
+}
+
+/// Debug builds open the view named in `MONITOR_GOBLOON_VIEW` (screens | hotkeys | general),
+/// to check a view by screenshot without clicking.
+fn start_view() -> View {
+    let wanted = std::env::var("MONITOR_GOBLOON_VIEW").ok();
+    if std::env::args().any(|a| a == "--settings") {
+        return View::General;
+    }
+    match wanted.as_deref() {
+        Some("hotkeys") if cfg!(debug_assertions) => View::Hotkeys,
+        Some("general") if cfg!(debug_assertions) => View::General,
+        _ => View::Screens,
+    }
+}
+
+impl App {
+    fn new(cc: &eframe::CreationContext<'_>, demo: bool) -> Self {
+        let dir = mg_app::data_dir();
+        let settings = mg_app::load_settings(&dir);
+        let i18n = mg_app::i18n(&settings.language);
+        let mut fonts = egui::FontDefinitions::default();
+        gob_ui::add_icon_font(&mut fonts);
+        cc.egui_ctx.set_fonts(fonts);
+        gob_ui::apply(&cc.egui_ctx, &PALETTES, theme_preference(settings.theme));
+        let small = icon::logo(false);
+        let logo = cc.egui_ctx.load_texture(
+            "logo",
+            egui::ColorImage::from_rgba_unmultiplied([small.size as usize; 2], &small.rgba),
+            egui::TextureOptions::LINEAR,
+        );
+        let inbox: Arc<Mutex<Inbox>> = Arc::default();
+        let status = if demo {
+            Some(demo::status())
+        } else {
+            let ctx = cc.egui_ctx.clone();
+            let shared = inbox.clone();
+            let listening =
+                mg_platform::ipc::listen(mg_platform::ipc::panel_class(), move |text| {
+                    if let Ok(mut b) = shared.lock() {
+                        if text == "close" {
+                            b.close = true;
+                        } else if let Some(s) = Status::from_json(&text) {
+                            b.status = Some(s);
+                        }
+                    }
+                    ctx.request_repaint();
+                });
+            if !listening {
+                log::warn!("panel listener not started");
+            }
+            None
+        };
+        let app = App {
+            i18n,
+            settings,
+            dir,
+            view: start_view(),
+            logo,
+            inbox,
+            status,
+            demo,
+            focused_once: false,
+            recording: None,
+            open_options: Default::default(),
+            autostart: mg_platform::autostart(),
+        };
+        if !demo {
+            app.send(&Command::Hello);
+        }
+        app
+    }
+
+    /// To the tray; false when it does not run.
+    pub fn send(&self, c: &Command) -> bool {
+        self.demo || mg_platform::ipc::send(&mg_platform::ipc::tray_class(), &c.to_json())
+    }
+
+    /// Saves settings.gob and tells the tray.
+    pub fn save(&mut self) {
+        if self.demo {
+            return;
+        }
+        if let Err(e) = mg_app::save_settings(&self.dir, &self.settings) {
+            log::warn!("settings not saved: {e}");
+        }
+        self.send(&Command::Reload);
+    }
+
+    fn header(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.set_min_height(gob_ui::TOOLBAR_BUTTON);
+            if self.view == View::Screens {
+                ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(24.0)));
+                ui.label(RichText::new(APP_NAME).size(15.0).strong());
+            } else {
+                if gob_ui::icon_button(ui, true, glyph::ARROW_LEFT, &self.i18n.tr("panel-back"))
+                    .clicked()
+                {
+                    self.view = View::Screens;
+                }
+                ui.label(
+                    RichText::new(self.i18n.tr("panel-settings"))
+                        .size(15.0)
+                        .strong(),
+                );
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let settings = self.view != View::Screens;
+                if gob_ui::icon_toggle(ui, settings, glyph::GEAR, &self.i18n.tr("panel-settings"))
+                    .clicked()
+                {
+                    self.view = if settings {
+                        View::Screens
+                    } else {
+                        View::General
+                    };
+                }
+                if self.view == View::Screens && self.status.is_some() {
+                    let wake = format!(
+                        "{} · {}",
+                        self.i18n.tr("panel-wake-all"),
+                        self.settings.hotkey(mg_core::Action::WakeAll)
+                    );
+                    if gob_ui::icon_button(ui, true, glyph::SUN_HORIZON, &wake).clicked() {
+                        self.send(&Command::WakeAll);
+                    }
+                    let others = format!(
+                        "{} · {}",
+                        self.i18n.tr("panel-sleep-others"),
+                        self.settings.hotkey(mg_core::Action::SleepOthers)
+                    );
+                    if gob_ui::icon_button(ui, true, glyph::MOON_STARS, &others).clicked() {
+                        self.send(&Command::SleepOthers);
+                    }
+                }
+            });
+        });
+    }
+
+    fn footer(&self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(self.i18n.tr("panel-footer")).small().weak());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new(format!("v{}", mg_app::VERSION))
+                        .small()
+                        .weak(),
+                );
+            });
+        });
+    }
+
+    fn no_tray(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(gob_ui::SPACE_XL);
+        ui.vertical_centered(|ui| {
+            ui.label(self.i18n.tr("panel-no-tray"));
+            ui.add_space(gob_ui::SPACE_M);
+            if ui
+                .button(format!("{}  {}", glyph::PLAY, self.i18n.tr("panel-start")))
+                .clicked()
+                && let Some(exe) = mg_app::exe_dir().map(|d| d.join(mg_app::TRAY_EXE))
+            {
+                mg_platform::run(&exe.to_string_lossy(), None);
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        });
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = root.ctx().clone();
+        if let Ok(mut b) = self.inbox.lock() {
+            if let Some(s) = b.status.take() {
+                self.settings.filter = s.filter;
+                self.status = Some(s);
+            }
+            if b.close {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+        // A click elsewhere closes the panel, as the system's flyouts do.
+        match ctx.input(|i| i.viewport().focused) {
+            Some(true) => self.focused_once = true,
+            Some(false) if self.focused_once && !self.demo => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close)
+            }
+            _ => {}
+        }
+        if self.recording.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+
+        let frame = egui::Frame::central_panel(root.style())
+            .inner_margin(egui::Margin::same(gob_ui::SPACE_M as i8));
+        egui::CentralPanel::default().frame(frame).show(root, |ui| {
+            self.header(ui);
+            ui.add_space(gob_ui::SPACE_XS);
+            egui::Panel::bottom("footer")
+                .frame(egui::Frame::NONE)
+                .show(ui, |ui| {
+                    ui.separator();
+                    self.footer(ui);
+                });
+            match self.view {
+                View::Screens => {
+                    if self.status.is_none() && !self.demo {
+                        // The tray answers Hello within a moment; without one it does not run.
+                        if ctx.input(|i| i.time) > 1.5 {
+                            self.no_tray(ui);
+                        } else {
+                            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+                        }
+                    } else {
+                        screens_view::show(self, ui);
+                    }
+                }
+                View::Hotkeys | View::General => settings_view::show(self, ui),
+            }
+        });
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.recording.is_some() {
+            self.send(&Command::PauseHotkeys { on: false });
+        }
+        if !self.demo {
+            self.send(&Command::Bye);
+        }
+    }
+}
+
+/// `--at x,y`: where the tray icon is (physical pixels).
+fn anchor() -> Option<(i32, i32)> {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter()
+        .position(|a| a == "--at")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.split_once(','))
+        .and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
+}
+
+fn main() -> eframe::Result {
+    let demo = std::env::var("MONITOR_GOBLOON_DEMO").is_ok_and(|v| v == "1");
+    if !demo && !mg_platform::single_instance("panel") {
+        // The tray toggles the panel; a stray second start just closes the first.
+        mg_platform::ipc::send(&mg_platform::ipc::panel_class(), "close");
+        return Ok(());
+    }
+    let dir = mg_app::data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    mg_app::logfile::init(&dir, "MonitorGobloonPanel");
+
+    // Above the tray icon, inside the work area of its screen.
+    let at = anchor();
+    let (ax, ay) = at.unwrap_or_else(mg_platform::cursor);
+    let (work, _, scale) = mg_platform::work_area_at(ax, ay);
+    let height = MAX_HEIGHT.min(work.h as f32 / scale - 24.0);
+    let (w, h) = ((WIDTH * scale) as i32, (height * scale) as i32);
+    let margin = (12.0 * scale) as i32;
+    let x = (ax - w / 2).clamp(work.x + margin, work.x + work.w - w - margin);
+    // The taskbar at the top puts the panel below it.
+    let y = if ay < work.y + work.h / 2 {
+        work.y + margin
+    } else {
+        work.y + work.h - h - margin
+    };
+
+    let small = icon::logo(false);
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(APP_NAME)
+        .with_inner_size([WIDTH, height])
+        .with_resizable(false)
+        .with_icon(egui::IconData {
+            rgba: small.rgba,
+            width: small.size,
+            height: small.size,
+        });
+    // The demo opens as a normal window, unless placed like the real panel.
+    if !demo || at.is_some() {
+        viewport = viewport
+            .with_decorations(false)
+            .with_always_on_top()
+            .with_taskbar(false)
+            .with_position([x as f32 / scale, y as f32 / scale]);
+    }
+    let options = eframe::NativeOptions {
+        viewport,
+        ..Default::default()
+    };
+    eframe::run_native(
+        APP_NAME,
+        options,
+        Box::new(move |cc| Ok(Box::new(App::new(cc, demo)))),
+    )
+}

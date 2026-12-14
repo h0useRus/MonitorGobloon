@@ -1,0 +1,22 @@
+[package]
+name = "monitor-gobloon"
+description = "Monitor Gobloon: the tray process that owns every screen (sleep, filters, hotkeys, DDC/CI); no UI library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "MonitorGobloon"
+path = "src/main.rs"
+
+[dependencies]
+mg-core.workspace = true
+mg-app.workspace = true
+mg-platform.workspace = true
+gob-i18n.workspace = true
+anyhow.workspace = true
+log.workspace = true
+tray-icon.workspace = true
+
+[build-dependencies]
+winresource.workspace = true

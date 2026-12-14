@@ -1,0 +1,11 @@
+[package]
+name = "mg-platform"
+description = "Monitor Gobloon: every Windows call (displays, DDC/CI, HDR, gamma, black overlays, hotkeys, the message loop, messages between the tray and the panel, autostart, toasts)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mg-core.workspace = true
+anyhow.workspace = true
+windows.workspace = true

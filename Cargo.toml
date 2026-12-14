@@ -1,0 +1,60 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+# Local builds only: releases take their version from the commits (.github/scripts/next-version.sh).
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+mg-core = { path = "crates/mg-core" }
+mg-platform = { path = "crates/mg-platform" }
+mg-app = { path = "crates/mg-app" }
+# Shared with the other Gobloon apps: egui widgets and Fluent localization. They follow
+# gobloon-common-ui main; CI and releases run `cargo update -p gob-ui -p gob-i18n` first.
+gob-i18n = { git = "https://github.com/h0useRus/gobloon-common-ui", branch = "main" }
+gob-ui = { git = "https://github.com/h0useRus/gobloon-common-ui", branch = "main" }
+# The OpenGL renderer, as the other Gobloon apps: wgpu reserves hundreds of MB.
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+anyhow = "1"
+log = { version = "0.4", features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+# Decodes the embedded icon PNGs (the tray process has no UI library to do it).
+png = "0.18"
+# The exe icon and version info.
+winresource = "0.1"
+tray-icon = { version = "0.26", default-features = false }
+windows = { version = "0.62", features = [
+    "Data_Xml_Dom",
+    "UI_Notifications",
+    "Win32_Devices_Display",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_UI_Accessibility",
+    "Win32_UI_ColorSystem",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Magnification",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+# Size first: nothing here is hot, and a smaller exe maps less memory.
+opt-level = "s"

@@ -1,0 +1,22 @@
+[package]
+name = "monitor-gobloon-panel"
+description = "Monitor Gobloon's panel: every screen, the filter and the settings in one small window next to the tray. A separate process, started from the tray, so the tray stays light"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "MonitorGobloonPanel"
+path = "src/main.rs"
+
+[dependencies]
+mg-core.workspace = true
+mg-app.workspace = true
+mg-platform.workspace = true
+gob-i18n.workspace = true
+gob-ui.workspace = true
+eframe.workspace = true
+log.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
