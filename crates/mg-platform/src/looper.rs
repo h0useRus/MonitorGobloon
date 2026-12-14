@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EVENT_SYSTEM_FOREGROUND, GetMessageW,
     KillTimer, MSG, PBT_APMRESUMEAUTOMATIC, PostQuitMessage, PostThreadMessageW, RegisterClassExW,
     SetTimer, TranslateMessage, WINEVENT_OUTOFCONTEXT, WM_APP, WM_COPYDATA, WM_DISPLAYCHANGE,
-    WM_HOTKEY, WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW, WS_EX_TOOLWINDOW,
+    WM_HOTKEY, WM_NULL, WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW, WS_EX_TOOLWINDOW,
     WS_POPUP,
 };
 use windows::core::PCWSTR;
@@ -59,7 +59,20 @@ thread_local! {
 }
 
 fn push(e: Event) {
-    QUEUE.with(|q| q.borrow_mut().push_back(e));
+    let first = QUEUE.with(|q| {
+        let mut q = q.borrow_mut();
+        q.push_back(e);
+        q.len() == 1
+    });
+    if first {
+        // Sent messages (WM_COPYDATA, WM_DISPLAYCHANGE, WM_POWERBROADCAST...) are handled inside
+        // GetMessageW, which then keeps waiting: a posted no-op makes it return, so the loop
+        // runs the queued event now instead of at the next posted message.
+        // SAFETY: posts to this thread's own queue.
+        unsafe {
+            let _ = PostThreadMessageW(GetCurrentThreadId(), WM_NULL, WPARAM(0), LPARAM(0));
+        }
+    }
 }
 
 unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
