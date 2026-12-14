@@ -162,6 +162,19 @@ pub struct Status {
     pub filter_whole_desktop: bool,
     /// Hotkeys another program holds (action ids).
     pub hotkeys_taken: Vec<String>,
+    /// What the tray process uses.
+    #[serde(default)]
+    pub usage: Usage,
+}
+
+/// A process's memory and CPU use.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Usage {
+    /// Private bytes.
+    pub memory: u64,
+    /// CPU in tenths of a percent of the whole machine (as Task Manager counts), over the last
+    /// interval.
+    pub cpu_tenths: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

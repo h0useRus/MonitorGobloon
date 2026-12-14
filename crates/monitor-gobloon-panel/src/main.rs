@@ -222,7 +222,29 @@ impl App {
 
     fn footer(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(self.i18n.tr("panel-footer")).small().weak());
+            if let Some(s) = &self.status {
+                let u = s.usage;
+                let text = self.i18n.trf(
+                    "panel-usage",
+                    &[
+                        (
+                            "mem",
+                            format!("{:.1}", u.memory as f64 / 1_048_576.0).into(),
+                        ),
+                        (
+                            "cpu",
+                            format!("{}.{}", u.cpu_tenths / 10, u.cpu_tenths % 10).into(),
+                        ),
+                    ],
+                );
+                let own = mg_platform::process_usage().0;
+                let tip = self.i18n.trf(
+                    "panel-usage-tip",
+                    &[("panel", format!("{:.0}", own as f64 / 1_048_576.0).into())],
+                );
+                ui.label(RichText::new(text).small().weak())
+                    .on_hover_text(tip);
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(format!("v{}", mg_app::VERSION))

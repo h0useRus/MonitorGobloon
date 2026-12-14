@@ -41,6 +41,8 @@ pub struct App<'a> {
     /// When the panel last said Bye: a click on the tray icon that closed it (by taking the
     /// focus) must not open it again.
     panel_closed: Option<std::time::Instant>,
+    /// The last CPU time sample, for the panel's usage line.
+    cpu_sample: Option<(std::time::Instant, u64)>,
     hotkeys_paused: bool,
     hotkeys_taken: Vec<String>,
     registered: Vec<i32>,
@@ -72,6 +74,7 @@ impl<'a> App<'a> {
             start: Instant::now(),
             panel_open: false,
             panel_closed: None,
+            cpu_sample: None,
             hotkeys_paused: false,
             hotkeys_taken: Vec::new(),
             registered: Vec::new(),
@@ -152,6 +155,7 @@ impl<'a> App<'a> {
         match c {
             Command::Hello => {
                 self.panel_open = true;
+                self.cpu_sample = None;
                 self.read_all_ddc();
                 self.schedule();
                 self.push_status();
@@ -643,13 +647,38 @@ impl<'a> App<'a> {
             filter: self.settings.filter,
             filter_whole_desktop: self.desktop_effect,
             hotkeys_taken: self.hotkeys_taken.clone(),
+            usage: Default::default(),
         }
     }
 
+    /// Memory now and CPU since the last call.
+    fn usage(&mut self) -> mg_core::ipc::Usage {
+        let (memory, cpu) = mg_platform::process_usage();
+        let now = std::time::Instant::now();
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
+        let cpu_tenths = match self.cpu_sample {
+            Some((at, before)) => {
+                let wall = now.duration_since(at).as_secs_f64();
+                let used = cpu.saturating_sub(before) as f64 / 1e7;
+                if wall > 0.0 {
+                    (used / wall / cores * 1000.0).round() as u32
+                } else {
+                    0
+                }
+            }
+            None => 0,
+        };
+        self.cpu_sample = Some((now, cpu));
+        mg_core::ipc::Usage { memory, cpu_tenths }
+    }
+
     fn push_status(&mut self) {
-        if self.panel_open
-            && !mg_platform::ipc::send(&mg_platform::ipc::panel_class(), &self.status().to_json())
-        {
+        if !self.panel_open {
+            return;
+        }
+        let mut status = self.status();
+        status.usage = self.usage();
+        if !mg_platform::ipc::send(&mg_platform::ipc::panel_class(), &status.to_json()) {
             // The panel is gone without saying so.
             self.panel_open = false;
             if self.hotkeys_paused {

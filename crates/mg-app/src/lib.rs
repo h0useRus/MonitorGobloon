@@ -145,6 +145,23 @@ pub fn screen_name(i18n: &I18n, name: &str, port: Port) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// egui's built-in fonts lack arrows, bullets and other symbols: they show as boxes. Icons
+    /// come from the Phosphor font in code, never from the language files.
+    #[test]
+    fn texts_use_only_drawable_characters() {
+        for (code, text) in super::LANGUAGES {
+            for (n, line) in text.lines().enumerate() {
+                for c in line.chars() {
+                    let ok = c.is_ascii()
+                        || ('\u{00A0}'..='\u{024F}').contains(&c) // Latin
+                        || ('\u{0400}'..='\u{04FF}').contains(&c) // Cyrillic
+                        || matches!(c, '–' | '—' | '‘' | '’' | '“' | '”' | '…' | '·' | '«' | '»');
+                    assert!(ok, "{code}.ftl line {}: {c:?} has no glyph", n + 1);
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_language_has_every_key() {
         assert_eq!(gob_i18n::check_complete(super::LANGUAGES), Ok(()));

@@ -1,4 +1,4 @@
-//! The Screens view: the filter, then one card per screen (sleep, signal, HDR, the monitor's
+//! The Screens view: one card per screen (sleep, signal, HDR, the monitor's
 //! own controls, sleep options).
 
 use eframe::egui::{self, RichText, Vec2};
@@ -30,8 +30,6 @@ fn clock(secs: u64) -> String {
 }
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    filter_row(app, ui);
-    ui.add_space(gob_ui::SPACE_S);
     let Some(status) = app.status.clone() else {
         return;
     };
@@ -51,7 +49,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
 }
 
-fn filter_row(app: &mut App, ui: &mut egui::Ui) {
+/// Off / Red / Warm and the strength (Settings > General; the tray menu and a hotkey too).
+pub fn filter_row(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         let mut changed = false;
         for (f, g, key) in [

@@ -192,6 +192,35 @@ pub fn allow_foreground() {
 }
 
 /// The mouse pointer in physical pixels.
+/// This process's private bytes and total CPU time (100 ns units, kernel + user).
+pub fn process_usage() -> (u64, u64) {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let mut mem = PROCESS_MEMORY_COUNTERS_EX {
+        cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
+        ..Default::default()
+    };
+    let (mut c, mut e, mut k, mut u) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: the pseudo handle of this process and structs sized for the calls.
+    unsafe {
+        let p = GetCurrentProcess();
+        let _ = GetProcessMemoryInfo(
+            p,
+            (&mut mem as *mut PROCESS_MEMORY_COUNTERS_EX).cast(),
+            mem.cb,
+        );
+        let _ = GetProcessTimes(p, &mut c, &mut e, &mut k, &mut u);
+    }
+    let ft = |f: FILETIME| u64::from(f.dwHighDateTime) << 32 | u64::from(f.dwLowDateTime);
+    (mem.PrivateUsage as u64, ft(k) + ft(u))
+}
+
 /// A Windows key is held now (egui does not report it as a modifier on Windows).
 pub fn win_key_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LWIN, VK_RWIN};
