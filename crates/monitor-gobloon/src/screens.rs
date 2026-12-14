@@ -38,6 +38,9 @@ pub struct App<'a> {
     screens: Vec<Screen>,
     start: Instant,
     panel_open: bool,
+    /// When the panel last said Bye: a click on the tray icon that closed it (by taking the
+    /// focus) must not open it again.
+    panel_closed: Option<std::time::Instant>,
     hotkeys_paused: bool,
     hotkeys_taken: Vec<String>,
     registered: Vec<i32>,
@@ -68,6 +71,7 @@ impl<'a> App<'a> {
             screens: Vec::new(),
             start: Instant::now(),
             panel_open: false,
+            panel_closed: None,
             hotkeys_paused: false,
             hotkeys_taken: Vec::new(),
             registered: Vec::new(),
@@ -154,6 +158,7 @@ impl<'a> App<'a> {
             }
             Command::Bye => {
                 self.panel_open = false;
+                self.panel_closed = Some(std::time::Instant::now());
                 if self.hotkeys_paused {
                     self.hotkeys_paused = false;
                     self.register_hotkeys();
@@ -421,6 +426,12 @@ impl<'a> App<'a> {
             self.wake(i);
         }
         self.push_status();
+    }
+
+    /// The panel closed a moment ago (the click that took its focus).
+    pub fn panel_just_closed(&self) -> bool {
+        self.panel_closed
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(400))
     }
 
     fn set_hdr(&mut self, i: usize, on: bool) {

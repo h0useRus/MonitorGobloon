@@ -154,7 +154,9 @@ fn run(dir: std::path::PathBuf) -> Result<()> {
                 {
                     let x = rect.position.x as i32 + rect.size.width as i32 / 2;
                     let y = rect.position.y as i32;
-                    open_panel(Some((x, y)));
+                    if !app.panel_just_closed() {
+                        open_panel(Some((x, y)));
+                    }
                 }
             }
         } else {

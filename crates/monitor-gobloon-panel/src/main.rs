@@ -266,6 +266,10 @@ impl eframe::App for App {
         match ctx.input(|i| i.viewport().focused) {
             Some(true) => self.focused_once = true,
             Some(false) if self.focused_once && !self.demo => {
+                // Say Bye now, not at exit: the click on the tray icon that took the focus
+                // must find the panel closing, or the tray opens it again.
+                self.focused_once = false;
+                self.send(&Command::Bye);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close)
             }
             _ => {}
