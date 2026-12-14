@@ -32,12 +32,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
     });
     ui.add_space(gob_ui::SPACE_S);
-    egui::ScrollArea::vertical()
+    let out = egui::ScrollArea::vertical()
         .auto_shrink([false, false])
-        .show(ui, |ui| match app.view {
-            View::Hotkeys => hotkeys(app, ui),
-            _ => general(app, ui),
+        .show(ui, |ui| {
+            match app.view {
+                View::Hotkeys => hotkeys(app, ui),
+                _ => general(app, ui),
+            }
+            ui.add_space(gob_ui::SPACE_S);
         });
+    app.fit = Some((out.inner_rect.height(), out.content_size.y));
 }
 
 fn caption(app: &App, a: Action) -> String {

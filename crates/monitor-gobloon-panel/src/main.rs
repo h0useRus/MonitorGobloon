@@ -39,7 +39,22 @@ const PALETTES: Palettes = Palettes {
 
 /// The panel's width in points; its height follows the screen.
 const WIDTH: f32 = 400.0;
-const MAX_HEIGHT: f32 = 720.0;
+/// Before the first status: the window then fits its content.
+const START_HEIGHT: f32 = 300.0;
+const MIN_HEIGHT: f32 = 200.0;
+
+/// Where the panel sits (logical pixels): it grows from the edge next to the taskbar.
+#[derive(Clone, Copy)]
+pub struct Place {
+    x: f32,
+    /// The work area's top and bottom, less a margin.
+    top: f32,
+    bottom: f32,
+    /// The taskbar is at the top: the panel hangs from `top`.
+    from_top: bool,
+    /// None: a normal window (the demo), only its size changes.
+    positioned: bool,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum View {
@@ -72,6 +87,11 @@ pub struct App {
     /// Screens whose sleep options are unfolded.
     pub open_options: std::collections::HashSet<String>,
     pub autostart: bool,
+    place: Place,
+    /// The window's inner height now.
+    height: f32,
+    /// This frame's scroll area: its visible height and its content's height.
+    pub fit: Option<(f32, f32)>,
 }
 
 fn theme_preference(theme: Theme) -> egui::ThemePreference {
@@ -97,7 +117,7 @@ fn start_view() -> View {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext<'_>, demo: bool) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, demo: bool, place: Place) -> Self {
         let dir = mg_app::data_dir();
         let settings = mg_app::load_settings(&dir);
         let i18n = mg_app::i18n(&settings.language);
@@ -146,6 +166,9 @@ impl App {
             recording: None,
             open_options: Default::default(),
             autostart: mg_platform::autostart(),
+            place,
+            height: START_HEIGHT.min(place.bottom - place.top),
+            fit: None,
         };
         if !demo {
             app.send(&Command::Hello);
@@ -255,6 +278,34 @@ impl App {
         });
     }
 
+    /// Tall enough for everything, so nothing scrolls, up to the height of the screen; then the
+    /// screens scroll inside. Grows away from the taskbar.
+    fn fit_content(&mut self, ctx: &egui::Context) {
+        let Some((visible, content)) = self.fit.take() else {
+            return;
+        };
+        let max = self.place.bottom - self.place.top;
+        let wanted = (self.height - visible + content)
+            .clamp(MIN_HEIGHT.min(max), max)
+            .ceil();
+        if (wanted - self.height).abs() < 1.0 {
+            return;
+        }
+        self.height = wanted;
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(WIDTH, wanted)));
+        if self.place.positioned {
+            let y = if self.place.from_top {
+                self.place.top
+            } else {
+                self.place.bottom - wanted
+            };
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                self.place.x,
+                y,
+            )));
+        }
+    }
+
     fn no_tray(&mut self, ui: &mut egui::Ui) {
         ui.add_space(gob_ui::SPACE_XL);
         ui.vertical_centered(|ui| {
@@ -326,6 +377,7 @@ impl eframe::App for App {
                 View::Hotkeys | View::General => settings_view::show(self, ui),
             }
         });
+        self.fit_content(&ctx);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
@@ -363,15 +415,22 @@ fn main() -> eframe::Result {
     let at = anchor();
     let (ax, ay) = at.unwrap_or_else(mg_platform::cursor);
     let (work, _, scale) = mg_platform::work_area_at(ax, ay);
-    let height = MAX_HEIGHT.min(work.h as f32 / scale - 24.0);
-    let (w, h) = ((WIDTH * scale) as i32, (height * scale) as i32);
+    let w = (WIDTH * scale) as i32;
     let margin = (12.0 * scale) as i32;
     let x = (ax - w / 2).clamp(work.x + margin, work.x + work.w - w - margin);
-    // The taskbar at the top puts the panel below it.
-    let y = if ay < work.y + work.h / 2 {
-        work.y + margin
+    let place = Place {
+        x: x as f32 / scale,
+        top: (work.y + margin) as f32 / scale,
+        bottom: (work.y + work.h - margin) as f32 / scale,
+        // The taskbar at the top puts the panel below it.
+        from_top: ay < work.y + work.h / 2,
+        positioned: !demo || at.is_some(),
+    };
+    let height = START_HEIGHT.min(place.bottom - place.top);
+    let y = if place.from_top {
+        place.top
     } else {
-        work.y + work.h - h - margin
+        place.bottom - height
     };
 
     let small = icon::logo(false);
@@ -385,12 +444,12 @@ fn main() -> eframe::Result {
             height: small.size,
         });
     // The demo opens as a normal window, unless placed like the real panel.
-    if !demo || at.is_some() {
+    if place.positioned {
         viewport = viewport
             .with_decorations(false)
             .with_always_on_top()
             .with_taskbar(false)
-            .with_position([x as f32 / scale, y as f32 / scale]);
+            .with_position([place.x, y]);
     }
     let options = eframe::NativeOptions {
         viewport,
@@ -399,6 +458,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         APP_NAME,
         options,
-        Box::new(move |cc| Ok(Box::new(App::new(cc, demo)))),
+        Box::new(move |cc| Ok(Box::new(App::new(cc, demo, place)))),
     )
 }

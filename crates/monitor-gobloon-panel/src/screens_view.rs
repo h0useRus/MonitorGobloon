@@ -33,7 +33,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let Some(status) = app.status.clone() else {
         return;
     };
-    egui::ScrollArea::vertical()
+    let out = egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
             if status.screens.is_empty() {
@@ -44,6 +44,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_space(gob_ui::SPACE_S);
             }
         });
+    app.fit = Some((out.inner_rect.height(), out.content_size.y));
 }
 
 fn hint(ui: &mut egui::Ui, g: &str, text: &str, warn: bool) {
