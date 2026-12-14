@@ -1,6 +1,6 @@
 [package]
 name = "monitor-gobloon"
-description = "Monitor Gobloon: the tray process that owns every screen (sleep, filters, hotkeys, DDC/CI); no UI library"
+description = "Monitor Gobloon: the tray process that owns every screen (sleep, hotkeys, DDC/CI); no UI library"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -19,14 +19,6 @@ signal-hz = Частота { $now } Гц, доступно { $best } Гц
 signal-bits = Цвет { $now } бит, доступно { $best } бит
 signal-subsampled = Цвет передаётся как { $format }: текст выглядит размыто. Для RGB нужна большая полоса: ниже частота или кабель получше
 
-# Filter
-filter-off = Без фильтра
-filter-red = Красный
-filter-warm = Тёплый
-filter-strength = Сила фильтра
-filter-desktop = Windows не дала фильтровать экраны по отдельности: фильтр действует на все экраны.
-filter-hdr = Фильтр не окрашивает этот экран, пока включён HDR.
-
 # Ports, inputs, presets
 port-dp = DisplayPort
 port-hdmi = HDMI
@@ -87,11 +79,10 @@ screen-when-asleep = Во сне
 screen-standby = Ожидание
 screen-standby-tip = Собственное энергосбережение монитора через DDC/CI. Некоторые мониторы при этом отключаются, и Windows переносит их окна.
 screen-standby-none = Этот монитор не умеет уходить в ожидание через DDC/CI.
-screen-black = Чёрный
+screen-black = Чёрный экран
 screen-black-tip = Чёрный экран: монитор остаётся подключённым, окна никуда не переезжают.
 screen-auto-sleep = Усыпить через
-screen-black-to-standby = Чёрный, затем ожидание через
-screen-use-filter = Применять фильтр
+screen-black-to-standby = Чёрный экран через
 duration-off = Выкл.
 duration-min = { $n } мин
 duration-h = { $n } ч
@@ -106,7 +97,6 @@ settings-taken = Эти клавиши заняты другой програм�
 hotkey-sleep = Усыпить или разбудить экран { $n }
 hotkey-sleep-others = Усыпить остальные экраны
 hotkey-wake-all = Разбудить все экраны
-hotkey-filter = Фильтр: выкл., красный, тёплый
 hotkey-hdr = HDR на экране с указателем
 hotkey-brighter = Ярче на экране с указателем
 hotkey-dimmer = Темнее на экране с указателем
@@ -121,6 +111,5 @@ theme-system = Как в системе
 theme-light = Светлая
 theme-dark = Тёмная
 settings-language = Язык
-settings-filter = Цветовой фильтр (есть и в меню трея)
 settings-language-system = Язык Windows
 settings-version = Версия { $version }

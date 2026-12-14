@@ -6,7 +6,7 @@ use gob_i18n::I18n;
 use gob_ui::icon as glyph;
 use mg_core::ipc::{Choice, Command, Level, ScreenStatus};
 use mg_core::settings::{AUTO_SLEEP, BLACK_TO_STANDBY, step};
-use mg_core::{Action, Filter, SleepHow, vcp};
+use mg_core::{Action, SleepHow, vcp};
 
 use crate::App;
 
@@ -36,9 +36,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            if status.filter_whole_desktop && app.settings.filter != Filter::Off {
-                hint(ui, glyph::INFO, &app.i18n.tr("filter-desktop"), false);
-            }
             if status.screens.is_empty() {
                 ui.label(app.i18n.tr("panel-no-screens"));
             }
@@ -47,39 +44,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_space(gob_ui::SPACE_S);
             }
         });
-}
-
-/// Off / Red / Warm and the strength (Settings > General; the tray menu and a hotkey too).
-pub fn filter_row(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
-        let mut changed = false;
-        for (f, g, key) in [
-            (Filter::Off, glyph::CIRCLE_DASHED, "filter-off"),
-            (Filter::Red, glyph::MOON, "filter-red"),
-            (Filter::Warm, glyph::LAMP, "filter-warm"),
-        ] {
-            if gob_ui::tab(ui, app.settings.filter == f, g, &app.i18n.tr(key)).clicked()
-                && app.settings.filter != f
-            {
-                app.settings.filter = f;
-                changed = true;
-            }
-        }
-        if changed {
-            app.save();
-        }
-    });
-    if app.settings.filter != Filter::Off {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(glyph::DROP_HALF).size(gob_ui::ICON_SIZE))
-                .on_hover_text(app.i18n.tr("filter-strength"));
-            ui.spacing_mut().slider_width = ui.available_width() - 90.0;
-            let r = gob_ui::slider(ui, &mut app.settings.filter_strength, 10..=100, 5.0, " %");
-            if r.drag_stopped() || (r.changed() && !r.dragged()) {
-                app.save();
-            }
-        });
-    }
 }
 
 fn hint(ui: &mut egui::Ui, g: &str, text: &str, warn: bool) {
@@ -334,9 +298,6 @@ fn controls(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus) {
             sends.push((vcp::COLOR_PRESET, u32::from(v)));
         }
     });
-    if app.settings.filter != Filter::Off && s.hdr_on && app.settings.screen(&s.key).filter {
-        hint(ui, glyph::WARNING, &i18n.tr("filter-hdr"), true);
-    }
     for (code, value) in sends {
         app.send(&Command::Vcp {
             key: s.key.clone(),
@@ -494,9 +455,6 @@ fn sleep_options(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus) {
                 stepper(ui, &mut set.black_to_standby, BLACK_TO_STANDBY, i18n);
                 ui.end_row();
             }
-            ui.label(i18n.tr("screen-use-filter"));
-            ui.add(gob_ui::switch(&mut set.filter, ""));
-            ui.end_row();
         });
     if set != before {
         *app.settings.screen_mut(&s.key) = set;

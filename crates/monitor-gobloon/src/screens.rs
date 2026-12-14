@@ -1,5 +1,5 @@
-//! The tray's state: every screen with its clock, black overlay and DDC/CI values; the filter,
-//! hotkeys and auto-sleep; and what the panel is told.
+//! The tray's state: every screen with its clock, black overlay and DDC/CI values; hotkeys and
+//! auto-sleep; and what the panel is told.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -10,11 +10,11 @@ use gob_i18n::I18n;
 use mg_app::icon::Look;
 use mg_core::ipc::{self, Command, Ddc, ScreenStatus, Status};
 use mg_core::sleep::{Clock, Due};
-use mg_core::{Action, Filter, Hotkey, Settings, SleepHow, filter, vcp};
+use mg_core::{Action, Hotkey, Settings, SleepHow, vcp};
+use mg_platform::Rect;
 use mg_platform::display::{self, Display};
 use mg_platform::looper::{Event, Host};
 use mg_platform::overlay::Overlay;
-use mg_platform::{Rect, gamma};
 
 use crate::worker::{self, Job, Results};
 
@@ -49,8 +49,6 @@ pub struct App<'a> {
     last_input: u32,
     jobs: Sender<Job>,
     results: Results,
-    /// The filter is drawn over the whole desktop (a ramp was refused).
-    desktop_effect: bool,
     /// Screens whose weak signal was already told this run.
     warned: HashSet<String>,
     timer_ms: u32,
@@ -81,13 +79,11 @@ impl<'a> App<'a> {
             last_input: display::input_ticks().1,
             jobs,
             results,
-            desktop_effect: false,
             warned: HashSet::new(),
             timer_ms: 0,
         };
         app.refresh_displays();
         app.register_hotkeys();
-        app.apply_filter();
         app.schedule();
         app
     }
@@ -115,12 +111,10 @@ impl<'a> App<'a> {
             Event::DisplayChanged => self.host.set_timer(TIMER_DISPLAYS, 700),
             Event::Resumed => {
                 self.refresh_displays();
-                self.apply_filter();
             }
             Event::Timer(TIMER_DISPLAYS) => {
                 self.host.kill_timer(TIMER_DISPLAYS);
                 self.refresh_displays();
-                self.apply_filter();
                 self.push_status();
             }
             Event::Timer(_) => self.tick(),
@@ -204,7 +198,6 @@ impl<'a> App<'a> {
                 self.settings = mg_app::load_settings(&self.dir);
                 mg_app::set_language(&mut self.i18n, &self.settings.language);
                 self.register_hotkeys();
-                self.apply_filter();
                 for s in &self.screens {
                     if let Some(o) = &s.overlay {
                         o.set_hide_cursor(self.settings.hide_cursor);
@@ -240,7 +233,6 @@ impl<'a> App<'a> {
             }
             Action::SleepOthers => self.sleep_others(),
             Action::WakeAll => self.wake_all(),
-            Action::FilterCycle => self.set_filter(self.settings.filter.next()),
             Action::HdrToggle => {
                 if let Some(i) = self.cursor_screen() {
                     let on = !self.screens[i].d.hdr_on;
@@ -447,7 +439,6 @@ impl<'a> App<'a> {
             );
         }
         self.refresh_displays();
-        self.apply_filter();
     }
 
     fn set_vcp(&mut self, i: usize, code: u8, value: u32) {
@@ -482,43 +473,6 @@ impl<'a> App<'a> {
             code,
             value,
         });
-    }
-
-    // ---- filter ----
-
-    pub fn set_filter(&mut self, f: Filter) {
-        self.settings.filter = f;
-        if let Err(e) = mg_app::save_settings(&self.dir, &self.settings) {
-            log::warn!("settings not saved: {e}");
-        }
-        self.apply_filter();
-        self.push_status();
-    }
-
-    /// Gamma ramps per screen; where Windows refuses one, the desktop colour effect instead.
-    fn apply_filter(&mut self) {
-        let gains = filter::gains(self.settings.filter, self.settings.strength());
-        let identity = filter::ramp([1.0; 3]);
-        let mut refused = false;
-        for s in &self.screens {
-            let on = self.settings.filter != Filter::Off && self.settings.screen(&s.d.key).filter;
-            let ramp = if on { filter::ramp(gains) } else { identity };
-            if !gamma::set_ramp(&s.d.gdi, &ramp) && on {
-                refused = true;
-            }
-        }
-        if refused {
-            for s in &self.screens {
-                gamma::set_ramp(&s.d.gdi, &identity);
-            }
-            if !self.desktop_effect {
-                log::info!("a gamma ramp was refused: the filter tints the whole desktop");
-            }
-            self.desktop_effect = gamma::set_desktop_effect(&filter::matrix(gains));
-        } else if self.desktop_effect {
-            gamma::set_desktop_effect(&filter::matrix([1.0; 3]));
-            self.desktop_effect = false;
-        }
     }
 
     // ---- hotkeys ----
@@ -644,8 +598,6 @@ impl<'a> App<'a> {
                     idle_secs: s.clock.idle(now),
                 })
                 .collect(),
-            filter: self.settings.filter,
-            filter_whole_desktop: self.desktop_effect,
             hotkeys_taken: self.hotkeys_taken.clone(),
             usage: Default::default(),
         }
@@ -721,7 +673,7 @@ impl<'a> App<'a> {
         }
     }
 
-    /// The tray goblin: a screen asleep, else the filter; the badge when a screen runs below
+    /// The tray goblin: asleep while a screen sleeps; the badge when a screen runs below
     /// its best.
     pub fn look(&self) -> (Look, bool) {
         let warn = self.settings.signal_check
@@ -731,6 +683,7 @@ impl<'a> App<'a> {
                     best_hz: s.d.best_hz,
                     bits: s.d.bits,
                     best_bits: s.d.best_bits,
+                    encoding: s.d.encoding,
                     ..Default::default()
                 }
                 .signal()
@@ -739,11 +692,7 @@ impl<'a> App<'a> {
         let look = if self.screens.iter().any(|s| s.clock.asleep.is_some()) {
             Look::Asleep
         } else {
-            match self.settings.filter {
-                Filter::Off => Look::Awake,
-                Filter::Red => Look::Red,
-                Filter::Warm => Look::Warm,
-            }
+            Look::Awake
         };
         (look, warn)
     }
@@ -765,16 +714,9 @@ impl<'a> App<'a> {
         )
     }
 
-    /// Before exit: every screen awake, colours as they were.
+    /// Before exit: every screen awake.
     pub fn shutdown(&mut self) {
         self.wake_all();
-        let identity = filter::ramp([1.0; 3]);
-        for s in &self.screens {
-            gamma::set_ramp(&s.d.gdi, &identity);
-        }
-        if self.desktop_effect {
-            gamma::set_desktop_effect(&filter::matrix([1.0; 3]));
-        }
         for id in self.registered.drain(..) {
             self.host.unregister_hotkey(id);
         }

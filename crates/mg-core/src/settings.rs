@@ -18,29 +18,6 @@ pub enum Theme {
     Dark,
 }
 
-/// The colour filter over the screens.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Filter {
-    #[default]
-    Off,
-    /// Only red light: the strongest help before sleep.
-    Red,
-    /// A warm white, like a 3400 K lamp.
-    Warm,
-}
-
-impl Filter {
-    /// Off -> Red -> Warm -> Off (the filter hotkey).
-    pub fn next(self) -> Filter {
-        match self {
-            Filter::Off => Filter::Red,
-            Filter::Red => Filter::Warm,
-            Filter::Warm => Filter::Off,
-        }
-    }
-}
-
 /// What "asleep" means for one screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -80,8 +57,6 @@ pub struct ScreenSettings {
     pub auto_sleep: u32,
     /// Minutes a black screen stays black before the monitor goes to standby; 0 = never.
     pub black_to_standby: u32,
-    /// The colour filter applies to this screen.
-    pub filter: bool,
 }
 
 impl Default for ScreenSettings {
@@ -90,7 +65,6 @@ impl Default for ScreenSettings {
             how: SleepHow::Black,
             auto_sleep: 0,
             black_to_standby: 0,
-            filter: true,
         }
     }
 }
@@ -101,9 +75,6 @@ pub struct Settings {
     /// Empty = Windows' language.
     pub language: String,
     pub theme: Theme,
-    pub filter: Filter,
-    /// 10..=100 %.
-    pub filter_strength: u8,
     /// A click on a black screen wakes it.
     pub click_wakes: bool,
     /// The mouse pointer is hidden over a black screen.
@@ -124,8 +95,6 @@ impl Default for Settings {
         Settings {
             language: String::new(),
             theme: Theme::System,
-            filter: Filter::Off,
-            filter_strength: 70,
             click_wakes: true,
             hide_cursor: true,
             fullscreen_is_use: true,
@@ -170,10 +139,6 @@ impl Settings {
             self.hotkeys.insert(action.id(), keys.to_string());
         }
     }
-
-    pub fn strength(&self) -> f32 {
-        f32::from(self.filter_strength.clamp(10, 100)) / 100.0
-    }
 }
 
 #[cfg(test)]
@@ -190,7 +155,7 @@ mod tests {
     #[test]
     fn round_trip() {
         let mut s = Settings {
-            filter: Filter::Red,
+            theme: Theme::Dark,
             ..Settings::default()
         };
         s.screen_mut(r"\\?\DISPLAY#DELA1F8#5&1").auto_sleep = 10;
@@ -198,16 +163,16 @@ mod tests {
         let back = Settings::parse(&s.to_text()).unwrap();
         assert_eq!(back, s);
         assert_eq!(back.hotkey(Action::WakeAll), "Ctrl+Shift+W");
-        assert_eq!(back.hotkey(Action::FilterCycle), "Alt+Win+F9");
+        assert_eq!(back.hotkey(Action::HdrToggle), "Alt+Win+F10");
     }
 
     #[test]
     fn missing_fields_take_defaults() {
-        let s = Settings::parse("filter = \"warm\"\n[screens.a]\nauto_sleep = 5\n").unwrap();
-        assert_eq!(s.filter, Filter::Warm);
+        // Settings of older versions (the colour filter) are ignored.
+        let s = Settings::parse("filter = \"warm\"\n[screens.a]\nauto_sleep = 5\nfilter = true\n")
+            .unwrap();
         assert!(s.click_wakes);
         assert_eq!(s.screen("a").auto_sleep, 5);
-        assert!(s.screen("a").filter);
         assert_eq!(s.screen("b"), ScreenSettings::default());
     }
 

@@ -8,7 +8,7 @@ vm.runInNewContext(readFileSync('prototype/icons.js', 'utf8'), ctx);
 const out = 'assets/icon/drafts';
 mkdirSync(out, { recursive: true });
 for (const d of ctx.MG.drafts) {
-  for (const mode of ctx.MG.states) {
+  for (const mode of ['awake', 'asleep']) {
     writeFileSync(`${out}/${d.id}${mode === 'awake' ? '' : '-' + mode}.svg`, d.draw({ mode }) + '\n');
   }
   writeFileSync(`${out}/${d.id}-warn.svg`, d.draw({ mode: 'awake', warn: true }) + '\n');

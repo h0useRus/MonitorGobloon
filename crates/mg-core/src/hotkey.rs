@@ -12,7 +12,6 @@ pub enum Action {
     SleepOthers,
     WakeAll,
     /// Off -> red -> warm -> off.
-    FilterCycle,
     /// HDR on or off on the screen under the pointer.
     HdrToggle,
     Brighter,
@@ -26,7 +25,6 @@ impl Action {
         v.extend([
             Action::SleepOthers,
             Action::WakeAll,
-            Action::FilterCycle,
             Action::HdrToggle,
             Action::Brighter,
             Action::Dimmer,
@@ -40,7 +38,6 @@ impl Action {
             Action::SleepScreen(n) => format!("sleep-{n}"),
             Action::SleepOthers => "sleep-others".into(),
             Action::WakeAll => "wake-all".into(),
-            Action::FilterCycle => "filter".into(),
             Action::HdrToggle => "hdr".into(),
             Action::Brighter => "brighter".into(),
             Action::Dimmer => "dimmer".into(),
@@ -58,8 +55,7 @@ impl Action {
             Action::SleepScreen(_) => "",
             Action::SleepOthers => "Alt+Win+F12",
             Action::WakeAll => "Alt+Win+F11",
-            // Not Alt+Win+R (Game Bar recording) or Alt+Win+B (Windows' own HDR switch).
-            Action::FilterCycle => "Alt+Win+F9",
+            // Not Alt+Win+B: Windows' own HDR switch.
             Action::HdrToggle => "Alt+Win+F10",
             Action::Brighter => "Alt+Win+PgUp",
             Action::Dimmer => "Alt+Win+PgDn",
@@ -72,7 +68,6 @@ impl Action {
             Action::SleepScreen(n) => i32::from(n),
             Action::SleepOthers => 100,
             Action::WakeAll => 101,
-            Action::FilterCycle => 102,
             Action::HdrToggle => 103,
             Action::Brighter => 104,
             Action::Dimmer => 105,
@@ -239,7 +234,7 @@ mod tests {
             "Ctrl+Alt+F1",
             "Ctrl+Alt+PgUp",
             "Shift+Win+A",
-            "Alt+Win+F9",
+            "Alt+Win+F10",
             "Alt+5",
             "Ctrl+[",
         ] {

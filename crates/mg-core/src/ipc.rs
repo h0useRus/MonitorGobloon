@@ -155,11 +155,6 @@ impl ScreenStatus {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     pub screens: Vec<ScreenStatus>,
-    /// The filter now (hotkeys and the tray menu change it too).
-    #[serde(default)]
-    pub filter: crate::settings::Filter,
-    /// Windows refused a per-screen gamma ramp: the filter tints the whole desktop.
-    pub filter_whole_desktop: bool,
     /// Hotkeys another program holds (action ids).
     pub hotkeys_taken: Vec<String>,
     /// What the tray process uses.

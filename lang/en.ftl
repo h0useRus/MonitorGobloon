@@ -19,14 +19,6 @@ signal-hz = Runs at { $now } Hz, { $best } Hz is available
 signal-bits = { $now }-bit colour, { $best }-bit is available
 signal-subsampled = Colour sent as { $format }: text looks soft. RGB needs more bandwidth: a lower refresh rate or a better cable
 
-# Filter
-filter-off = No filter
-filter-red = Red
-filter-warm = Warm
-filter-strength = Filter strength
-filter-desktop = Windows refused a per-screen filter: it tints every screen.
-filter-hdr = The filter cannot tint this screen while HDR is on.
-
 # Ports, inputs, presets
 port-dp = DisplayPort
 port-hdmi = HDMI
@@ -87,11 +79,10 @@ screen-when-asleep = When asleep
 screen-standby = Standby
 screen-standby-tip = The monitor's own power saving over DDC/CI. Some monitors then disconnect, and Windows moves their windows.
 screen-standby-none = This monitor cannot go to standby over DDC/CI.
-screen-black = Black
+screen-black = Black-screen
 screen-black-tip = A black screen: it stays connected, windows never move.
 screen-auto-sleep = Auto-sleep after
-screen-black-to-standby = Black, then standby after
-screen-use-filter = Use the filter
+screen-black-to-standby = Black-screen after
 duration-off = Off
 duration-min = { $n } min
 duration-h = { $n } h
@@ -106,7 +97,6 @@ settings-taken = Another program uses these keys.
 hotkey-sleep = Sleep or wake screen { $n }
 hotkey-sleep-others = Sleep all other screens
 hotkey-wake-all = Wake all screens
-hotkey-filter = Filter: off, red, warm
 hotkey-hdr = HDR on/off, screen under the pointer
 hotkey-brighter = Brighter, screen under the pointer
 hotkey-dimmer = Dimmer, screen under the pointer
@@ -121,6 +111,5 @@ theme-system = System
 theme-light = Light
 theme-dark = Dark
 settings-language = Language
-settings-filter = Colour filter (also in the tray menu)
 settings-language-system = Windows' language
 settings-version = Version { $version }

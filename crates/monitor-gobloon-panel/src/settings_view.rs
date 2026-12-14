@@ -273,8 +273,4 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
     if changed {
         app.save();
     }
-    ui.add_space(gob_ui::SPACE_M);
-    ui.label(app.i18n.tr("settings-filter"));
-    ui.add_space(gob_ui::SPACE_XS);
-    crate::screens_view::filter_row(app, ui);
 }

@@ -1,5 +1,5 @@
-//! Monitor Gobloon's panel: one small window next to the tray icon with every screen, the
-//! filter and the settings. A process of its own, started by the tray and gone when closed (a
+//! Monitor Gobloon's panel: one small window next to the tray icon with every screen and
+//! the settings. A process of its own, started by the tray and gone when closed (a
 //! click elsewhere, Esc, or the tray icon again), so egui's memory is freed. The tray owns the
 //! screens: the panel shows its status and sends it commands. Settings are saved on every
 //! change and the tray is told to read them again.
@@ -277,7 +277,6 @@ impl eframe::App for App {
         let ctx = root.ctx().clone();
         if let Ok(mut b) = self.inbox.lock() {
             if let Some(s) = b.status.take() {
-                self.settings.filter = s.filter;
                 self.status = Some(s);
             }
             if b.close {
