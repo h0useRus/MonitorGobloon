@@ -243,6 +243,28 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
             ui.end_row();
+            ui.label(app.i18n.tr("settings-accent"));
+            ui.horizontal(|ui| {
+                let mut rgb = app.settings.accent.unwrap_or(crate::DEFAULT_ACCENT);
+                if gob_ui::color_button(ui, &mut rgb, &app.i18n.tr("settings-accent")).changed() {
+                    app.settings.accent = (rgb != crate::DEFAULT_ACCENT).then_some(rgb);
+                    crate::apply_style(ui.ctx(), &app.settings);
+                    app.accent_unsaved = true;
+                }
+                if gob_ui::icon_button(
+                    ui,
+                    app.settings.accent.is_some(),
+                    glyph::ARROW_COUNTER_CLOCKWISE,
+                    &app.i18n.tr("settings-accent-reset"),
+                )
+                .clicked()
+                {
+                    app.settings.accent = None;
+                    crate::apply_style(ui.ctx(), &app.settings);
+                    changed = true;
+                }
+            });
+            ui.end_row();
             ui.label(app.i18n.tr("settings-language"));
             let current = if app.settings.language.is_empty() {
                 app.i18n.tr("settings-language-system")
@@ -274,6 +296,11 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
             }
             ui.end_row();
         });
+    // The picker changes the colour on every frame of a drag: saved once it is let go.
+    if app.accent_unsaved && !ui.input(|i| i.pointer.any_down()) {
+        app.accent_unsaved = false;
+        changed = true;
+    }
     if changed {
         app.save();
     }

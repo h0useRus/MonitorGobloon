@@ -111,5 +111,7 @@ theme-system = Как в системе
 theme-light = Светлая
 theme-dark = Тёмная
 settings-language = Язык
+settings-accent = Цвет акцента
+settings-accent-reset = Вернуть зелёный Gobloon
 settings-language-system = Язык Windows
 settings-version = Версия { $version }

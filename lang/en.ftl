@@ -111,5 +111,7 @@ theme-system = System
 theme-light = Light
 theme-dark = Dark
 settings-language = Language
+settings-accent = Accent colour
+settings-accent-reset = Back to the Gobloon green
 settings-language-system = Windows' language
 settings-version = Version { $version }

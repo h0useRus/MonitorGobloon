@@ -75,6 +75,8 @@ pub struct Settings {
     /// Empty = Windows' language.
     pub language: String,
     pub theme: Theme,
+    /// The accent colour picked (RGB); None = the Gobloon green.
+    pub accent: Option<[u8; 3]>,
     /// A click on a black screen wakes it.
     pub click_wakes: bool,
     /// The mouse pointer is hidden over a black screen.
@@ -95,6 +97,7 @@ impl Default for Settings {
         Settings {
             language: String::new(),
             theme: Theme::System,
+            accent: None,
             click_wakes: true,
             hide_cursor: true,
             fullscreen_is_use: true,
@@ -156,6 +159,7 @@ mod tests {
     fn round_trip() {
         let mut s = Settings {
             theme: Theme::Dark,
+            accent: Some([200, 100, 50]),
             ..Settings::default()
         };
         s.screen_mut(r"\\?\DISPLAY#DELA1F8#5&1").auto_sleep = 10;

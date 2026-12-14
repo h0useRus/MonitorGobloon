@@ -37,6 +37,33 @@ const PALETTES: Palettes = Palettes {
     },
 };
 
+/// The Gobloon green, as `[r, g, b]` (the dark theme's accent).
+pub const DEFAULT_ACCENT: [u8; 3] = [0x8c, 0xc8, 0x2c];
+
+/// How much darker the light theme's accent is than the dark one's (on white it needs more
+/// contrast), as the green has.
+const LIGHT_SHADE: f32 = 0.8;
+
+/// The palettes with the accent the user picked, as Joystick Gobloon does.
+pub fn palettes(accent: Option<[u8; 3]>) -> Palettes {
+    let mut p = PALETTES;
+    if let Some([r, g, b]) = accent {
+        p.dark.accent = Color32::from_rgb(r, g, b);
+        let darker = |c: u8| (f32::from(c) * LIGHT_SHADE).round() as u8;
+        p.light.accent = Color32::from_rgb(darker(r), darker(g), darker(b));
+    }
+    p
+}
+
+/// Colours and theme from the settings.
+pub fn apply_style(ctx: &egui::Context, settings: &Settings) {
+    gob_ui::apply(
+        ctx,
+        &palettes(settings.accent),
+        theme_preference(settings.theme),
+    );
+}
+
 /// The panel's width in points; its height follows the screen.
 const WIDTH: f32 = 400.0;
 /// Before the first status: the window then fits its content.
@@ -87,6 +114,8 @@ pub struct App {
     /// Screens whose sleep options are unfolded.
     pub open_options: std::collections::HashSet<String>,
     pub autostart: bool,
+    /// The accent changed while the picker is being dragged: saved once the mouse is let go.
+    pub accent_unsaved: bool,
     place: Place,
     /// The inner height last asked for.
     height: f32,
@@ -124,7 +153,7 @@ impl App {
         let mut fonts = egui::FontDefinitions::default();
         gob_ui::add_icon_font(&mut fonts);
         cc.egui_ctx.set_fonts(fonts);
-        gob_ui::apply(&cc.egui_ctx, &PALETTES, theme_preference(settings.theme));
+        apply_style(&cc.egui_ctx, &settings);
         let small = icon::logo(false);
         let logo = cc.egui_ctx.load_texture(
             "logo",
@@ -166,6 +195,7 @@ impl App {
             recording: None,
             open_options: Default::default(),
             autostart: mg_platform::autostart(),
+            accent_unsaved: false,
             place,
             height: START_HEIGHT.min(place.bottom - place.top),
             fit: None,
@@ -463,4 +493,24 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| Ok(Box::new(App::new(cc, demo, place)))),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_accent_is_the_green() {
+        let [r, g, b] = DEFAULT_ACCENT;
+        assert_eq!(PALETTES.dark.accent, Color32::from_rgb(r, g, b));
+        assert_eq!(palettes(None), PALETTES);
+    }
+
+    #[test]
+    fn picked_accent_is_darker_in_the_light_theme() {
+        let p = palettes(Some([200, 100, 50]));
+        assert_eq!(p.dark.accent, Color32::from_rgb(200, 100, 50));
+        assert_eq!(p.light.accent, Color32::from_rgb(160, 80, 40));
+        assert_eq!(p.dark.panel, PALETTES.dark.panel);
+    }
 }
