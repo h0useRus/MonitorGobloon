@@ -16,6 +16,7 @@ use mg_platform::display::{self, Display};
 use mg_platform::looper::{Event, Host};
 use mg_platform::overlay::Overlay;
 
+use crate::update::{self, Updater};
 use crate::worker::{self, Job, Results};
 
 const TIMER_TICK: usize = 1;
@@ -52,6 +53,7 @@ pub struct App<'a> {
     /// Screens whose weak signal was already told this run.
     warned: HashSet<String>,
     timer_ms: u32,
+    updater: Updater,
 }
 
 fn now_secs(start: Instant) -> u64 {
@@ -81,10 +83,14 @@ impl<'a> App<'a> {
             results,
             warned: HashSet::new(),
             timer_ms: 0,
+            updater: Updater::new(host.waker()),
         };
         app.refresh_displays();
         app.register_hotkeys();
         app.schedule();
+        if app.settings.check_updates && update::enabled() {
+            app.updater.check(true, app.settings.update_channel);
+        }
         app
     }
 
@@ -140,7 +146,10 @@ impl<'a> App<'a> {
                     }
                 }
             }
-            Event::Wake => self.take_results(),
+            Event::Wake => {
+                self.take_results();
+                self.poll_update();
+            }
             Event::Pumped => {}
         }
     }
@@ -195,7 +204,11 @@ impl<'a> App<'a> {
                 }
             }
             Command::Reload => {
+                let channel = self.settings.update_channel;
                 self.settings = mg_app::load_settings(&self.dir);
+                if self.settings.update_channel != channel {
+                    self.updater.forget();
+                }
                 mg_app::set_language(&mut self.i18n, &self.settings.language);
                 self.register_hotkeys();
                 for s in &self.screens {
@@ -205,6 +218,8 @@ impl<'a> App<'a> {
                 }
                 self.schedule();
             }
+            Command::CheckUpdate => self.updater.check(false, self.settings.update_channel),
+            Command::InstallUpdate => self.updater.download(),
             Command::PauseHotkeys { on } => {
                 // Unregistered meanwhile: a registered hotkey never reaches the panel.
                 self.hotkeys_paused = on;
@@ -600,6 +615,34 @@ impl<'a> App<'a> {
                 .collect(),
             hotkeys_taken: self.hotkeys_taken.clone(),
             usage: Default::default(),
+            update: self.updater.state(),
+        }
+    }
+
+    /// A finished update check or download: the panel hears of it, a downloaded update is
+    /// installed and the tray closes for it.
+    fn poll_update(&mut self) {
+        let (changed, prepared) = self.updater.poll();
+        if let Some(prepared) = prepared {
+            // The panel's files are replaced too: it goes first.
+            let _ = mg_platform::ipc::send(&mg_platform::ipc::panel_class(), "close");
+            // The installer waits for the tray's mutex.
+            mg_platform::release_instance();
+            match update::apply(&prepared) {
+                Ok(()) => {
+                    log::info!("update: closing for the new version");
+                    mg_platform::looper::quit();
+                    return;
+                }
+                Err(e) => {
+                    // Still running: hold the instance again.
+                    let _ = mg_platform::single_instance("tray");
+                    self.updater.failed(e);
+                }
+            }
+        }
+        if changed {
+            self.push_status();
         }
     }
 

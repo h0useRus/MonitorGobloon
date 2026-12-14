@@ -86,8 +86,38 @@ pub fn run(target: &str, args: Option<&str>) {
 /// lives as long as the process; the installer looks for the tray's.
 pub fn single_instance(kind: &str) -> bool {
     let name = HSTRING::from(format!("MonitorGobloon.{kind}{}", debug_suffix()));
-    // SAFETY: a named mutex; the handle is kept for the process lifetime on purpose.
-    unsafe { CreateMutexW(None, true, &name).is_ok() && GetLastError() != ERROR_ALREADY_EXISTS }
+    // SAFETY: a named mutex; the handle is kept for the process lifetime on purpose (or until
+    // release_instance).
+    unsafe {
+        let Ok(h) = CreateMutexW(None, true, &name) else {
+            return false;
+        };
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            return false;
+        }
+        INSTANCE.store(h.0 as isize, std::sync::atomic::Ordering::Relaxed);
+        true
+    }
+}
+
+/// The mutex single_instance holds.
+static INSTANCE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Lets go of the single-instance mutex before the process ends: the installer of an update
+/// waits for it.
+pub fn release_instance() {
+    let h = INSTANCE.swap(0, std::sync::atomic::Ordering::Relaxed);
+    if h != 0 {
+        // SAFETY: the handle CreateMutexW gave, closed once.
+        unsafe {
+            let _ = windows::Win32::System::Threading::ReleaseMutex(
+                windows::Win32::Foundation::HANDLE(h as *mut _),
+            );
+            let _ = windows::Win32::Foundation::CloseHandle(windows::Win32::Foundation::HANDLE(
+                h as *mut _,
+            ));
+        }
+    }
 }
 
 fn set_string(subkey: &str, name: &str, value: &str) -> bool {

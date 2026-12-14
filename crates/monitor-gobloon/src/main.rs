@@ -6,10 +6,12 @@
 //! and gone when closed.
 //!
 //! Main thread: the tray, a hidden window and the Windows message loop (mg-platform looper).
-//! `mg-ddc` thread: DDC/CI (worker.rs). Nothing polls: a timer runs only while auto-sleep is on
+//! `mg-ddc` thread: DDC/CI (worker.rs); update checks and downloads on their own threads
+//! (update.rs). Nothing polls: a timer runs only while auto-sleep is on
 //! for some screen (every 5 s) or the panel is open (every second).
 
 mod screens;
+mod update;
 mod worker;
 
 use anyhow::Result;
@@ -30,6 +32,8 @@ fn main() {
     let dir = mg_app::data_dir();
     let _ = std::fs::create_dir_all(&dir);
     mg_app::logfile::init(&dir, "MonitorGobloon");
+    // Started by an update: the old copy first lets go.
+    update::wait_for_previous();
     if !mg_platform::single_instance("tray") {
         log::info!("already running");
         // A second start opens the panel of the running copy.
@@ -37,6 +41,7 @@ fn main() {
         return;
     }
     log::info!("start, version {}", mg_app::VERSION);
+    update::cleanup();
     if let Err(e) = run(dir) {
         log::error!("tray failed: {e:#}");
     }

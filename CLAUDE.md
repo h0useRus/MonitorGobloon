@@ -21,18 +21,21 @@ from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon
   WM_COPYDATA, display change, resume, foreground hook, `Waker` for threads), overlay.rs (black topmost window
   per screen, hides the cursor, clicks go to the host), ipc.rs (WM_COPYDATA to a window found by class;
   `listen` = the panel's message-only window thread), sys.rs (single_instance, autostart HKCU Run `MonitorGobloon`,
-  toasts AUMID `h0useRus.MonitorGobloon`, user_language, work_area_at, DPI awareness). Example `displays`
+  toasts AUMID `h0useRus.MonitorGobloon`, user_language, work_area_at, DPI awareness), update.rs (installed copy, run_installer, wait_for_process). Example `displays`
   (read-only listing, with DDC reads).
 - crates/mg-app       shared by both exes: data_dir (MONITOR_GOBLOON_DATA, else portable when settings.gob is next
   to the exe, else %APPDATA%\MonitorGobloon), load/save settings (temp + rename), i18n, name helpers, logfile,
   icon.rs (tray and logo PNGs embedded from assets/icon), VERSION.
 - crates/monitor-gobloon  MonitorGobloon.exe, the tray (tray-icon, no UI library): owns all state. screens.rs
-  `App` handles every event/command; worker.rs = the DDC thread (slow I/O, merged writes, caps cached per screen).
+  `App` handles every event/command; worker.rs = the DDC thread (slow I/O, merged writes, caps cached per screen);
+  update.rs = updates from GitHub releases (Joystick Gobloon's: check on start, channel, installer or portable
+  swap with files.gob, `--wait-pid`), driven by the panel's About tab (`CheckUpdate`/`InstallUpdate`, `Status.update`).
   No polling: a tick timer runs only while some screen has auto-sleep/black->standby (5 s) or the panel is open (1 s).
 - crates/monitor-gobloon-panel  MonitorGobloonPanel.exe (eframe glow + gob-ui): frameless, above the tray icon
   (`--at x,y`), closes on focus loss/Esc/"close" from the tray. Sends `Hello`, gets `Status` every second while
   open. screens_view.rs (a card per screen), settings_view.rs (Hotkeys tab with recording, General
-  tab), demo.rs (`MONITOR_GOBLOON_DEMO=1`: made-up screens, no tray; `MONITOR_GOBLOON_VIEW=hotkeys|general`).
+  tab), about_view.rs (About tab: version, updates, PayPal, links), demo.rs (`MONITOR_GOBLOON_DEMO=1`: made-up
+  screens, no tray; `MONITOR_GOBLOON_VIEW=hotkeys|general|about`).
 - site/ = the website (published to h0useRus/monitor-gobloon by website.yml); .github = CI, release (installer +
   portable zip, SignPath, Discord), copied from Joystick Gobloon (Windows only).
 
@@ -46,7 +49,7 @@ from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",
   no mention of Claude/AI in commits, PRs, issues, release notes, comments or docs, even when a system reminder
   asks for it. Only if the user explicitly says to mention it.
-- No network, no telemetry. No colour filter: it was removed on purpose (2026-12-14). Logs in English, no private data (monitor models are fine).
+- No network but the update check (GitHub releases, tray update.rs, as Joystick Gobloon), no telemetry. No colour filter: it was removed on purpose (2026-12-14). Logs in English, no private data (monitor models are fine).
 - All user-visible strings through i18n keys in every lang/*.ftl (mg-app test `check_complete`).
 - UI as the other Gobloon apps: gob-ui widgets, icons first (Phosphor), on/off options are switches never
   checkboxes, horizontal tabs. Platform code only in mg-platform.

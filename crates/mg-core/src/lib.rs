@@ -11,4 +11,4 @@ pub mod sleep;
 pub mod vcp;
 
 pub use hotkey::{Action, Hotkey};
-pub use settings::{ScreenSettings, Settings, SleepHow, Theme};
+pub use settings::{ScreenSettings, Settings, SleepHow, Theme, UpdateChannel};

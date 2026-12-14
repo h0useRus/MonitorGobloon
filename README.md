@@ -14,7 +14,9 @@ is a small tray app that sleeps one monitor and keeps the others on.
 - Signal check: warns when a screen runs below its best refresh rate or bit depth, or sends
   subsampled colour (YCbCr 4:2:2 or 4:2:0) instead of RGB.
 - Hotkeys you can change for sleep/wake, HDR and brightness.
-- No account, no telemetry, no network at all.
+- Updates itself from GitHub releases (final releases, or alpha builds too); the About page has
+  the version, links and a way to support development.
+- No account, no telemetry: the update check is the only network access, and it can be turned off.
 
 Everything is in one panel: click the goblin in the tray.
 

@@ -69,3 +69,29 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; An update started by the tray (/UPDATE=1, silent): start it again.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
+
+[Code]
+{ Started by Monitor Gobloon's updater (MonitorGobloon.exe runs the new setup with /UPDATE=1). }
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+{ An update: the tray and the panel are closing; give them up to 15 seconds. }
+function InitializeSetup(): Boolean;
+var
+  Waited: Integer;
+begin
+  if IsUpdate() then
+  begin
+    Waited := 0;
+    while CheckForMutexes('MonitorGobloon.tray,MonitorGobloon.panel') and (Waited < 15000) do
+    begin
+      Sleep(250);
+      Waited := Waited + 250;
+    end;
+  end;
+  Result := True;
+end;

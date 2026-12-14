@@ -160,6 +160,33 @@ pub struct Status {
     /// What the tray process uses.
     #[serde(default)]
     pub usage: Usage,
+    /// Where the update check stands.
+    #[serde(default)]
+    pub update: UpdateState,
+}
+
+/// The tray's update check, as the About page shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum UpdateState {
+    #[default]
+    Idle,
+    Checking,
+    UpToDate,
+    Available {
+        version: String,
+    },
+    Downloading {
+        version: String,
+    },
+    /// The check or the download failed.
+    Failed {
+        error: String,
+    },
+    /// The update could not be started.
+    InstallFailed {
+        error: String,
+    },
 }
 
 /// A process's memory and CPU use.
@@ -205,6 +232,10 @@ pub enum Command {
     PauseHotkeys {
         on: bool,
     },
+    /// Look for a new version now.
+    CheckUpdate,
+    /// Download the version found and install it (the tray restarts).
+    InstallUpdate,
 }
 
 impl Command {
@@ -245,6 +276,8 @@ mod tests {
                 value: 75,
             },
             Command::PauseHotkeys { on: false },
+            Command::CheckUpdate,
+            Command::InstallUpdate,
         ] {
             assert_eq!(Command::from_json(&c.to_json()), Some(c));
         }
@@ -284,5 +317,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(back.screens[0], s);
+    }
+
+    #[test]
+    fn update_state_round_trip() {
+        let status = Status {
+            update: UpdateState::Available {
+                version: "0.2.0".into(),
+            },
+            ..Default::default()
+        };
+        assert_eq!(Status::from_json(&status.to_json()), Some(status));
+        // A status from a tray without the field.
+        let old = Status::from_json("{\"screens\":[],\"hotkeys_taken\":[]}").unwrap();
+        assert_eq!(old.update, UpdateState::Idle);
     }
 }

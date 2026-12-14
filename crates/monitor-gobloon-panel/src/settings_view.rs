@@ -1,4 +1,5 @@
-//! Settings: the Hotkeys tab (every action, click to record new keys) and the General tab.
+//! Settings: the Hotkeys tab (every action, click to record new keys), the General tab and
+//! the About tab (about_view.rs).
 
 use eframe::egui::{self, Key, RichText};
 use gob_ui::icon as glyph;
@@ -30,6 +31,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             stop_recording(app);
             app.view = View::General;
         }
+        if gob_ui::tab(
+            ui,
+            app.view == View::About,
+            glyph::INFO,
+            &app.i18n.tr("settings-about"),
+        )
+        .clicked()
+        {
+            stop_recording(app);
+            app.view = View::About;
+        }
     });
     ui.add_space(gob_ui::SPACE_S);
     let out = egui::ScrollArea::vertical()
@@ -37,6 +49,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             match app.view {
                 View::Hotkeys => hotkeys(app, ui),
+                View::About => crate::about_view::show(app, ui),
                 _ => general(app, ui),
             }
             ui.add_space(gob_ui::SPACE_S);
@@ -212,6 +225,7 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
         (&mut s.fullscreen_is_use, "settings-fullscreen"),
         (&mut s.signal_check, "settings-signal"),
         (&mut s.signal_toast, "settings-signal-toast"),
+        (&mut s.check_updates, "settings-check-updates"),
     ] {
         changed |= ui.add(gob_ui::switch(value, app.i18n.tr(key))).changed();
         ui.add_space(gob_ui::SPACE_XS);

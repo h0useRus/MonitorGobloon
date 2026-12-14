@@ -18,6 +18,17 @@ pub enum Theme {
     Dark,
 }
 
+/// Which releases update the program (About page).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UpdateChannel {
+    /// Final releases only.
+    #[default]
+    Release,
+    /// Alpha builds and final releases, whichever is newest.
+    Alpha,
+}
+
 /// What "asleep" means for one screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -87,6 +98,9 @@ pub struct Settings {
     pub signal_check: bool,
     /// A Windows notification when a screen runs below its best.
     pub signal_toast: bool,
+    /// Look for a new version on start and install it.
+    pub check_updates: bool,
+    pub update_channel: UpdateChannel,
     /// Action id -> keys (`Ctrl+Alt+F1`); missing = the default, empty = none.
     pub hotkeys: BTreeMap<String, String>,
     pub screens: BTreeMap<String, ScreenSettings>,
@@ -103,6 +117,8 @@ impl Default for Settings {
             fullscreen_is_use: true,
             signal_check: true,
             signal_toast: true,
+            check_updates: true,
+            update_channel: UpdateChannel::Release,
             hotkeys: BTreeMap::new(),
             screens: BTreeMap::new(),
         }

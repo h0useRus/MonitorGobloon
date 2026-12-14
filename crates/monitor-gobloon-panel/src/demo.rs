@@ -74,6 +74,9 @@ pub fn status() -> Status {
             memory: 2_830_000,
             cpu_tenths: 0,
         },
+        update: mg_core::ipc::UpdateState::Available {
+            version: "0.2.0".into(),
+        },
         ..Default::default()
     }
 }

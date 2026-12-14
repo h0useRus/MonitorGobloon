@@ -7,6 +7,7 @@
 // Release builds run without a console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about_view;
 mod demo;
 mod screens_view;
 mod settings_view;
@@ -88,6 +89,7 @@ pub enum View {
     Screens,
     Hotkeys,
     General,
+    About,
 }
 
 /// What the listener thread hands over.
@@ -102,7 +104,7 @@ pub struct App {
     pub settings: Settings,
     dir: PathBuf,
     pub view: View,
-    logo: egui::TextureHandle,
+    pub logo: egui::TextureHandle,
     inbox: Arc<Mutex<Inbox>>,
     pub status: Option<Status>,
     /// Sample screens, no tray (MONITOR_GOBLOON_DEMO=1, for screenshots).
@@ -131,7 +133,7 @@ fn theme_preference(theme: Theme) -> egui::ThemePreference {
     }
 }
 
-/// Debug builds open the view named in `MONITOR_GOBLOON_VIEW` (screens | hotkeys | general),
+/// Debug builds open the view named in `MONITOR_GOBLOON_VIEW` (screens | hotkeys | general | about),
 /// to check a view by screenshot without clicking.
 fn start_view() -> View {
     let wanted = std::env::var("MONITOR_GOBLOON_VIEW").ok();
@@ -141,6 +143,7 @@ fn start_view() -> View {
     match wanted.as_deref() {
         Some("hotkeys") if cfg!(debug_assertions) => View::Hotkeys,
         Some("general") if cfg!(debug_assertions) => View::General,
+        Some("about") if cfg!(debug_assertions) => View::About,
         _ => View::Screens,
     }
 }
@@ -406,7 +409,7 @@ impl eframe::App for App {
                         screens_view::show(self, ui);
                     }
                 }
-                View::Hotkeys | View::General => settings_view::show(self, ui),
+                View::Hotkeys | View::General | View::About => settings_view::show(self, ui),
             }
         });
         self.fit_content(&ctx);
