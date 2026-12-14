@@ -12,6 +12,7 @@ use mg_core::ipc::{self, Command, Ddc, ScreenStatus, Status};
 use mg_core::sleep::{Clock, Due};
 use mg_core::{Action, Hotkey, Settings, SleepHow, vcp};
 use mg_platform::Rect;
+use mg_platform::activity::{self, Gamepads};
 use mg_platform::display::{self, Display};
 use mg_platform::looper::{Event, Host};
 use mg_platform::overlay::Overlay;
@@ -48,6 +49,7 @@ pub struct App<'a> {
     hotkeys_taken: Vec<String>,
     registered: Vec<i32>,
     last_input: u32,
+    gamepads: Gamepads,
     jobs: Sender<Job>,
     results: Results,
     /// Screens whose weak signal was already told this run.
@@ -79,6 +81,7 @@ impl<'a> App<'a> {
             hotkeys_taken: Vec::new(),
             registered: Vec::new(),
             last_input: display::input_ticks().1,
+            gamepads: Gamepads::new(),
             jobs,
             results,
             warned: HashSet::new(),
@@ -287,6 +290,30 @@ impl<'a> App<'a> {
     fn cursor_screen(&self) -> Option<usize> {
         let (x, y) = mg_platform::cursor();
         self.screen_at(x, y)
+    }
+
+    /// Use without keys or the mouse: a gamepad played counts for the foreground window's screen;
+    /// while a program keeps the display on (a video, a game), the screens of the windows
+    /// playing sound count, or the foreground one when none plays sound (a muted video).
+    fn playing(&mut self, now: u64) {
+        let mut used = Vec::new();
+        if self.gamepads.moved() {
+            used.extend(self.foreground_screen());
+        }
+        if activity::display_required() {
+            let sounding: Vec<usize> = activity::playing_windows()
+                .iter()
+                .filter_map(|r| self.screen_at(r.x + r.w / 2, r.y + r.h / 2))
+                .collect();
+            if sounding.is_empty() {
+                used.extend(self.foreground_screen());
+            } else {
+                used.extend(sounding);
+            }
+        }
+        for i in used {
+            self.screens[i].clock.used(now);
+        }
     }
 
     fn foreground_screen(&self) -> Option<usize> {
@@ -552,6 +579,9 @@ impl<'a> App<'a> {
             && let Some(i) = self.screens.iter().position(|s| covers(r, s.d.rect))
         {
             self.screens[i].clock.used(now);
+        }
+        if self.settings.playing_is_use {
+            self.playing(now);
         }
         let cursor = self.cursor_screen();
         for i in 0..self.screens.len() {

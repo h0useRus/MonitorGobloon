@@ -94,6 +94,9 @@ pub struct Settings {
     pub hide_cursor: bool,
     /// A full-screen window (a game, a video) counts as use of its screen.
     pub fullscreen_is_use: bool,
+    /// A playing video (a program keeping the display on, its window's sound) or a gamepad
+    /// counts as use of its screen.
+    pub playing_is_use: bool,
     /// Compare each screen's refresh rate and colour depth with its best.
     pub signal_check: bool,
     /// A Windows notification when a screen runs below its best.
@@ -115,6 +118,7 @@ impl Default for Settings {
             click_wakes: true,
             hide_cursor: true,
             fullscreen_is_use: true,
+            playing_is_use: true,
             signal_check: true,
             signal_toast: true,
             check_updates: true,

@@ -104,6 +104,7 @@ settings-autostart = Запускать вместе с Windows
 settings-click-wakes = Будить чёрный экран щелчком
 settings-hide-cursor = Скрывать указатель на чёрном экране
 settings-fullscreen = Полноэкранная игра или видео считаются работой
+settings-playing = Видео в окне или геймпад считаются работой
 settings-signal = Проверять сигнал каждого экрана
 settings-signal-toast = Сообщать, когда экран работает ниже своих возможностей
 settings-theme = Тема

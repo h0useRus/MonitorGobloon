@@ -21,8 +21,9 @@ from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon
   WM_COPYDATA, display change, resume, foreground hook, `Waker` for threads), overlay.rs (black topmost window
   per screen, hides the cursor, clicks go to the host), ipc.rs (WM_COPYDATA to a window found by class;
   `listen` = the panel's message-only window thread), sys.rs (single_instance, autostart HKCU Run `MonitorGobloon`,
-  toasts AUMID `h0useRus.MonitorGobloon`, user_language, work_area_at, DPI awareness), update.rs (installed copy, run_installer, wait_for_process). Example `displays`
-  (read-only listing, with DDC reads).
+  toasts AUMID `h0useRus.MonitorGobloon`, user_language, work_area_at, DPI awareness), update.rs (installed copy, run_installer, wait_for_process),
+  activity.rs (use without keys/mouse: a program keeping the display on, windows of programs playing sound, XInput
+  gamepads). Examples `displays` (read-only listing, with DDC reads) and `activity`.
 - crates/mg-app       shared by both exes: data_dir (MONITOR_GOBLOON_DATA, else portable when settings.gob is next
   to the exe, else %APPDATA%\MonitorGobloon), load/save settings (temp + rename), i18n, name helpers, logfile,
   icon.rs (tray and logo PNGs embedded from assets/icon), VERSION.
@@ -61,5 +62,5 @@ from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon
 
 ## Commands
 - cargo build / target\debug\MonitorGobloon.exe (tray) / target\debug\MonitorGobloonPanel.exe
-- cargo run -p mg-platform --example displays
+- cargo run -p mg-platform --example displays (or `activity`)
 - cargo fmt --all; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo machete
