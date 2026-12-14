@@ -34,6 +34,33 @@ use windows::core::{BOOL, HSTRING, PCWSTR};
 
 use crate::sys::{Rect, from_wide, wide};
 
+// Windows 11 24H2 split HDR from "advanced colour" (which now also means automatic colour
+// management on SDR screens): HDR is read and set with these newer packets, missing from the
+// windows crate's metadata. The older ones stay as the fallback for earlier Windows.
+const GET_ADVANCED_COLOR_INFO_2: i32 = 15;
+const SET_HDR_STATE: i32 = 16;
+/// DISPLAYCONFIG_ADVANCED_COLOR_MODE_HDR.
+const COLOR_MODE_HDR: i32 = 2;
+
+#[repr(C)]
+#[derive(Default)]
+struct AdvancedColorInfo2 {
+    header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    /// Bit 4: HDR supported, bit 5: HDR switched on by the user.
+    flags: u32,
+    color_encoding: i32,
+    bits_per_color_channel: u32,
+    active_color_mode: i32,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct SetHdrState {
+    header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    /// Bit 0: enable HDR.
+    enable: u32,
+}
+
 /// One active screen.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Display {
@@ -256,12 +283,23 @@ pub fn displays() -> Vec<Display> {
             ),
             ..Default::default()
         };
+        let mut color2 = AdvancedColorInfo2 {
+            header: header::<AdvancedColorInfo2>(
+                windows::Win32::Devices::Display::DISPLAYCONFIG_DEVICE_INFO_TYPE(
+                    GET_ADVANCED_COLOR_INFO_2,
+                ),
+                t.adapterId,
+                t.id,
+            ),
+            ..Default::default()
+        };
         // SAFETY: each packet starts with a header naming its own type and size.
-        let (src_ok, tgt_ok, color_ok) = unsafe {
+        let (src_ok, tgt_ok, color_ok, color2_ok) = unsafe {
             (
                 DisplayConfigGetDeviceInfo(&mut src.header) == 0,
                 DisplayConfigGetDeviceInfo(&mut tgt.header) == 0,
                 DisplayConfigGetDeviceInfo(&mut color.header) == 0,
+                DisplayConfigGetDeviceInfo(&mut color2.header) == 0,
             )
         };
         if !src_ok {
@@ -327,8 +365,16 @@ pub fn displays() -> Vec<Display> {
             encoding: color_ok
                 .then(|| mg_core::ipc::Encoding::from_windows(color.colorEncoding.0))
                 .flatten(),
-            hdr_supported: flags & 1 != 0,
-            hdr_on: flags & 2 != 0,
+            hdr_supported: if color2_ok {
+                color2.flags & 1 << 4 != 0
+            } else {
+                flags & 1 != 0
+            },
+            hdr_on: if color2_ok {
+                color2.active_color_mode == COLOR_MODE_HDR
+            } else {
+                flags & 2 != 0
+            },
             hmonitor: m.hmonitor,
             adapter: (t.adapterId.LowPart, t.adapterId.HighPart),
             target: t.id,
@@ -340,6 +386,22 @@ pub fn displays() -> Vec<Display> {
 
 /// HDR on or off; false when Windows refused.
 pub fn set_hdr(d: &Display, on: bool) -> bool {
+    let adapter = LUID {
+        LowPart: d.adapter.0,
+        HighPart: d.adapter.1,
+    };
+    let hdr = SetHdrState {
+        header: header::<SetHdrState>(
+            windows::Win32::Devices::Display::DISPLAYCONFIG_DEVICE_INFO_TYPE(SET_HDR_STATE),
+            adapter,
+            d.target,
+        ),
+        enable: u32::from(on),
+    };
+    // SAFETY: a set packet starting with its own header (Windows 11 24H2 and later).
+    if unsafe { DisplayConfigSetDeviceInfo(&hdr.header) } == 0 {
+        return true;
+    }
     let mut packet = DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE {
         header: header::<DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE>(
             DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE,
