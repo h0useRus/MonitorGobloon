@@ -51,6 +51,7 @@ pub struct Display {
     pub best_hz: u32,
     pub bits: Option<u8>,
     pub best_bits: Option<u8>,
+    pub encoding: Option<mg_core::ipc::Encoding>,
     pub hdr_supported: bool,
     pub hdr_on: bool,
     /// HMONITOR, for DDC/CI.
@@ -323,6 +324,9 @@ pub fn displays() -> Vec<Display> {
             bits: (color_ok && color.bitsPerColorChannel > 0)
                 .then_some(color.bitsPerColorChannel as u8),
             best_bits: info.max_bits,
+            encoding: color_ok
+                .then(|| mg_core::ipc::Encoding::from_windows(color.colorEncoding.0))
+                .flatten(),
             hdr_supported: flags & 1 != 0,
             hdr_on: flags & 2 != 0,
             hmonitor: m.hmonitor,

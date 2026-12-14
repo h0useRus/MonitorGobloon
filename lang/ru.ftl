@@ -17,6 +17,7 @@ tray-tooltip = { $on ->
 toast-signal = Экран { $n } ({ $name }) работает ниже своих возможностей
 signal-hz = Частота { $now } Гц, доступно { $best } Гц
 signal-bits = Цвет { $now } бит, доступно { $best } бит
+signal-subsampled = Цвет передаётся как { $format }: текст выглядит размыто. Для RGB нужна большая полоса: ниже частота или кабель получше
 
 # Filter
 filter-off = Без фильтра

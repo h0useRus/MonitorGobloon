@@ -158,6 +158,10 @@ fn card(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus, taken: &[String]) {
                 if let Some(b) = s.bits {
                     line.push_str(&format!(" · {b}-bit"));
                 }
+                if let Some(e) = s.encoding {
+                    line.push_str(" · ");
+                    line.push_str(e.label());
+                }
                 ui.label(RichText::new(line).small().weak());
                 if app.settings.signal_check && !sig.is_fine() {
                     gob_ui::warn_mark(ui, glyph::WARNING, &signal_text(i18n, &sig));
@@ -180,13 +184,14 @@ fn card(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus, taken: &[String]) {
                     }
                 });
             });
-            if app.settings.signal_check && sig.hz.is_some() {
+            if app.settings.signal_check && !sig.is_fine() {
                 ui.horizontal_wrapped(|ui| {
                     let warn = ui.visuals().warn_fg_color;
                     ui.label(RichText::new(signal_text(i18n, &sig)).small().color(warn));
-                    if ui
-                        .link(RichText::new(i18n.tr("screen-best")).small())
-                        .clicked()
+                    if sig.hz.is_some()
+                        && ui
+                            .link(RichText::new(i18n.tr("screen-best")).small())
+                            .clicked()
                     {
                         app.send(&Command::BestMode { key: s.key.clone() });
                     }
@@ -263,20 +268,7 @@ fn card(app: &mut App, ui: &mut egui::Ui, s: &ScreenStatus, taken: &[String]) {
 }
 
 fn signal_text(i18n: &I18n, sig: &mg_core::ipc::Signal) -> String {
-    let mut parts = Vec::new();
-    if let Some((now, best)) = sig.hz {
-        parts.push(i18n.trf("signal-hz", &[("now", now.into()), ("best", best.into())]));
-    }
-    if let Some((now, best)) = sig.bits {
-        parts.push(i18n.trf(
-            "signal-bits",
-            &[
-                ("now", u32::from(now).into()),
-                ("best", u32::from(best).into()),
-            ],
-        ));
-    }
-    parts.join(". ")
+    mg_app::signal_lines(i18n, sig).join(". ")
 }
 
 /// Brightness, contrast, volume, input and colour preset over DDC/CI.

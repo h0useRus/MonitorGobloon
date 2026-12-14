@@ -617,6 +617,7 @@ impl<'a> App<'a> {
                     best_hz: s.d.best_hz,
                     bits: s.d.bits,
                     best_bits: s.d.best_bits,
+                    encoding: s.d.encoding,
                     hdr_supported: s.d.hdr_supported,
                     hdr_on: s.d.hdr_on,
                     ddc: s.ddc.clone(),
@@ -658,6 +659,7 @@ impl<'a> App<'a> {
                 best_hz: s.d.best_hz,
                 bits: s.d.bits,
                 best_bits: s.d.best_bits,
+                encoding: s.d.encoding,
                 ..Default::default()
             };
             let sig = st.signal();
@@ -666,22 +668,7 @@ impl<'a> App<'a> {
             }
             log::info!("screen {} runs below its best", s.d.number);
             if self.settings.signal_toast {
-                let mut lines = Vec::new();
-                if let Some((now, best)) = sig.hz {
-                    lines.push(
-                        self.i18n
-                            .trf("signal-hz", &[("now", now.into()), ("best", best.into())]),
-                    );
-                }
-                if let Some((now, best)) = sig.bits {
-                    lines.push(self.i18n.trf(
-                        "signal-bits",
-                        &[
-                            ("now", u32::from(now).into()),
-                            ("best", u32::from(best).into()),
-                        ],
-                    ));
-                }
+                let lines = mg_app::signal_lines(&self.i18n, &sig);
                 let name = mg_app::screen_name(&self.i18n, &s.d.name, s.d.port);
                 let title = self.i18n.trf(
                     "toast-signal",

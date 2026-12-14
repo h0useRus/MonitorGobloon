@@ -17,6 +17,7 @@ tray-tooltip = { $on ->
 toast-signal = Screen { $n } ({ $name }) runs below its best
 signal-hz = Runs at { $now } Hz, { $best } Hz is available
 signal-bits = { $now }-bit colour, { $best }-bit is available
+signal-subsampled = Colour sent as { $format }: text looks soft. RGB needs more bandwidth: a lower refresh rate or a better cable
 
 # Filter
 filter-off = No filter
