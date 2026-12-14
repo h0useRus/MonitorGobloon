@@ -12,7 +12,8 @@ is a small tray app that sleeps one monitor and keeps the others on.
   over DDC/CI.
 - HDR on/off per screen.
 - Red or Warm filter.
-- Signal check: warns when a screen runs below its best refresh rate or bit depth.
+- Signal check: warns when a screen runs below its best refresh rate or bit depth, or sends
+  subsampled colour (YCbCr 4:2:2 or 4:2:0) instead of RGB.
 - Hotkeys you can change for sleep/wake, the filter, HDR and brightness.
 - No account, no telemetry, no network at all.
 
