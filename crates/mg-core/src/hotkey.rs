@@ -49,19 +49,20 @@ impl Action {
 
     pub fn default_keys(self) -> &'static str {
         match self {
-            Action::SleepScreen(1) => "Ctrl+Alt+F1",
-            Action::SleepScreen(2) => "Ctrl+Alt+F2",
-            Action::SleepScreen(3) => "Ctrl+Alt+F3",
-            Action::SleepScreen(4) => "Ctrl+Alt+F4",
-            Action::SleepScreen(5) => "Ctrl+Alt+F5",
-            Action::SleepScreen(6) => "Ctrl+Alt+F6",
+            Action::SleepScreen(1) => "Alt+Win+F1",
+            Action::SleepScreen(2) => "Alt+Win+F2",
+            Action::SleepScreen(3) => "Alt+Win+F3",
+            Action::SleepScreen(4) => "Alt+Win+F4",
+            Action::SleepScreen(5) => "Alt+Win+F5",
+            Action::SleepScreen(6) => "Alt+Win+F6",
             Action::SleepScreen(_) => "",
-            Action::SleepOthers => "Ctrl+Alt+F12",
-            Action::WakeAll => "Ctrl+Alt+F11",
-            Action::FilterCycle => "Ctrl+Alt+R",
-            Action::HdrToggle => "Ctrl+Alt+H",
-            Action::Brighter => "Ctrl+Alt+PgUp",
-            Action::Dimmer => "Ctrl+Alt+PgDn",
+            Action::SleepOthers => "Alt+Win+F12",
+            Action::WakeAll => "Alt+Win+F11",
+            // Not Alt+Win+R (Game Bar recording) or Alt+Win+B (Windows' own HDR switch).
+            Action::FilterCycle => "Alt+Win+F9",
+            Action::HdrToggle => "Alt+Win+F10",
+            Action::Brighter => "Alt+Win+PgUp",
+            Action::Dimmer => "Alt+Win+PgDn",
         }
     }
 
@@ -238,7 +239,7 @@ mod tests {
             "Ctrl+Alt+F1",
             "Ctrl+Alt+PgUp",
             "Shift+Win+A",
-            "Ctrl+Alt+R",
+            "Alt+Win+F9",
             "Alt+5",
             "Ctrl+[",
         ] {
@@ -251,6 +252,19 @@ mod tests {
         assert_eq!(Hotkey::parse(""), None);
         assert_eq!(Hotkey::parse("Ctrl+Nope"), None);
         assert_eq!(Hotkey::parse("Hyper+A"), None);
+    }
+
+    #[test]
+    fn defaults_use_win() {
+        for a in Action::all() {
+            let k = Hotkey::parse(a.default_keys()).unwrap();
+            assert!(k.alt && k.win && !k.ctrl && !k.shift, "{a:?}");
+        }
+        // Distinct keys.
+        let mut all: Vec<_> = Action::all().iter().map(|a| a.default_keys()).collect();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), Action::all().len());
     }
 
     #[test]

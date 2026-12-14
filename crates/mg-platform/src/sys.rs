@@ -192,6 +192,15 @@ pub fn allow_foreground() {
 }
 
 /// The mouse pointer in physical pixels.
+/// A Windows key is held now (egui does not report it as a modifier on Windows).
+pub fn win_key_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LWIN, VK_RWIN};
+    // SAFETY: reads the key state, no pointers.
+    unsafe {
+        GetAsyncKeyState(i32::from(VK_LWIN.0)) < 0 || GetAsyncKeyState(i32::from(VK_RWIN.0)) < 0
+    }
+}
+
 pub fn cursor() -> (i32, i32) {
     let mut p = POINT::default();
     // SAFETY: writes one POINT.

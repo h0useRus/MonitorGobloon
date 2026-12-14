@@ -198,7 +198,7 @@ mod tests {
         let back = Settings::parse(&s.to_text()).unwrap();
         assert_eq!(back, s);
         assert_eq!(back.hotkey(Action::WakeAll), "Ctrl+Shift+W");
-        assert_eq!(back.hotkey(Action::FilterCycle), "Ctrl+Alt+R");
+        assert_eq!(back.hotkey(Action::FilterCycle), "Alt+Win+F9");
     }
 
     #[test]

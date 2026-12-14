@@ -127,6 +127,9 @@ fn hotkeys(app: &mut App, ui: &mut egui::Ui) {
                     if modifiers.shift {
                         parts.push("Shift".to_string());
                     }
+                    if mg_platform::win_key_down() {
+                        parts.push("Win".to_string());
+                    }
                     parts.push(name);
                     if let Some(k) = Hotkey::parse(&parts.join("+")) {
                         app.settings.set_hotkey(action, &k.to_string());
