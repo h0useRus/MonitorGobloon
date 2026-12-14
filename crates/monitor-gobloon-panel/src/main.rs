@@ -52,7 +52,7 @@ pub struct Place {
     bottom: f32,
     /// The taskbar is at the top: the panel hangs from `top`.
     from_top: bool,
-    /// None: a normal window (the demo), only its size changes.
+    /// False: a normal window (the demo), only its size changes.
     positioned: bool,
 }
 
@@ -88,7 +88,7 @@ pub struct App {
     pub open_options: std::collections::HashSet<String>,
     pub autostart: bool,
     place: Place,
-    /// The window's inner height now.
+    /// The inner height last asked for.
     height: f32,
     /// This frame's scroll area: its visible height and its content's height.
     pub fit: Option<(f32, f32)>,
@@ -284,10 +284,12 @@ impl App {
         let Some((visible, content)) = self.fit.take() else {
             return;
         };
-        let max = self.place.bottom - self.place.top;
-        let wanted = (self.height - visible + content)
-            .clamp(MIN_HEIGHT.min(max), max)
-            .ceil();
+        let max = (self.place.bottom - self.place.top).floor();
+        // From the window's real height: a resize asked for may not have landed yet.
+        let now = ctx.viewport_rect().height();
+        let wanted = (now - visible + content)
+            .ceil()
+            .clamp(MIN_HEIGHT.min(max), max);
         if (wanted - self.height).abs() < 1.0 {
             return;
         }
@@ -417,7 +419,8 @@ fn main() -> eframe::Result {
     let (work, _, scale) = mg_platform::work_area_at(ax, ay);
     let w = (WIDTH * scale) as i32;
     let margin = (12.0 * scale) as i32;
-    let x = (ax - w / 2).clamp(work.x + margin, work.x + work.w - w - margin);
+    let left = work.x + margin;
+    let x = (ax - w / 2).clamp(left, (work.x + work.w - w - margin).max(left));
     let place = Place {
         x: x as f32 / scale,
         top: (work.y + margin) as f32 / scale,
