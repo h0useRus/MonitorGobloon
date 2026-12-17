@@ -3,7 +3,8 @@ Windows tray app that sleeps one monitor while the others stay on (a black overl
 standby), by hand or after a set time without use, plus per-screen brightness/contrast/volume/input/colour preset
 (DDC/CI, like PowerToys PowerDisplay), HDR on/off, a signal check and hotkeys. One panel opened
 from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon, ..\KeyboardGobloon and
-..\FinanceGobloon (read their CLAUDE.md when something isn't covered here). Windows only.
+..\FinanceGobloon (read their CLAUDE.md when something isn't covered here). Windows only for now; Linux port planned
+after 1.0 (Linux only, no macOS): plans/LINUX_PLAN.md. Plans live in plans/ (local only, gitignored), never in git.
 
 ## Layout
 - gob-ui (egui widgets) and gob-i18n (Fluent) come from h0useRus/gobloon-common-ui `main` branch, never a tag: CI
