@@ -1,8 +1,17 @@
 //! Use of a screen without key or mouse input: a program asks Windows to keep the display on
 //! (a video or a game plays), the windows of programs playing sound, and gamepads.
+//!
+//! A browser plays every tab's sound from one helper process, so its windows cannot be told
+//! apart by process: there a window counts only when its title (its active tab's) has the title
+//! of media playing in the system's media controls, which browsers fill from the playing tab.
+//! Media in a tab that is not shown is left out.
 
 use std::collections::{HashMap, HashSet};
 
+use windows::Media::Control::{
+    GlobalSystemMediaTransportControlsSessionManager as MediaSessions,
+    GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
+};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT, S_OK};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
@@ -21,7 +30,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Input::XboxController::{XINPUT_GAMEPAD, XINPUT_STATE, XInputGetState};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
+    EnumWindows, GWL_EXSTYLE, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     GetWindowThreadProcessId, IsIconic, IsWindowVisible, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, Interface, PWSTR};
@@ -119,12 +128,51 @@ fn exe_path(pid: u32) -> Option<String> {
     }
 }
 
+/// Titles of the media playing now in the system's media controls (players and browser tabs
+/// that report what they play), lowercase.
+pub fn playing_media() -> Vec<String> {
+    let read = || -> windows::core::Result<Vec<String>> {
+        let manager = MediaSessions::RequestAsync()?.join()?;
+        let sessions = manager.GetSessions()?;
+        let mut titles = Vec::new();
+        for s in sessions {
+            if s.GetPlaybackInfo()?.PlaybackStatus()? != PlaybackStatus::Playing {
+                continue;
+            }
+            let title = s.TryGetMediaPropertiesAsync()?.join()?.Title()?;
+            let title = title.to_string_lossy().trim().to_lowercase();
+            if !title.is_empty() {
+                titles.push(title);
+            }
+        }
+        Ok(titles)
+    };
+    read().unwrap_or_default()
+}
+
+/// The window shows the playing media: its title has the media's title.
+fn shows_media(window_title: &str, media: &[String]) -> bool {
+    let title = window_title.to_lowercase();
+    media.iter().any(|m| title.contains(m.as_str()))
+}
+
 struct Walk {
     pids: HashSet<u32>,
     exes: HashSet<String>,
     /// Window pid -> its exe path, read once per walk.
     seen: HashMap<u32, Option<String>>,
+    /// Windows of a process playing sound.
     found: Vec<Rect>,
+    /// Windows of another process of a sounding exe (a browser's): with their titles.
+    same_exe: Vec<(Rect, String)>,
+}
+
+/// A window's title.
+fn window_title(w: HWND) -> String {
+    let mut buf = [0u16; 512];
+    // SAFETY: the buffer is as long as the slice says.
+    let len = unsafe { GetWindowTextW(w, &mut buf) };
+    String::from_utf16_lossy(&buf[..len.max(0) as usize])
 }
 
 unsafe extern "system" fn walk_window(w: HWND, lp: LPARAM) -> BOOL {
@@ -154,23 +202,29 @@ unsafe extern "system" fn walk_window(w: HWND, lp: LPARAM) -> BOOL {
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(w, Some(&mut pid));
+        let own = walk.pids.contains(&pid);
         // Browsers play sound from a helper process of the same exe as the window's.
-        let ours = walk.pids.contains(&pid)
-            || walk
+        let same_exe = !own
+            && walk
                 .seen
                 .entry(pid)
                 .or_insert_with(|| exe_path(pid))
                 .as_ref()
                 .is_some_and(|e| walk.exes.contains(e));
         let mut r = RECT::default();
-        if ours && GetWindowRect(w, &mut r).is_ok() {
-            walk.found.push(Rect::from_win(r));
+        if (own || same_exe) && GetWindowRect(w, &mut r).is_ok() {
+            if own {
+                walk.found.push(Rect::from_win(r));
+            } else {
+                walk.same_exe.push((Rect::from_win(r), window_title(w)));
+            }
         }
     }
     true.into()
 }
 
-/// The visible windows of the programs playing sound right now.
+/// The visible windows of the programs playing sound right now; of a browser, only the windows
+/// whose active tab plays (see the module's notes).
 pub fn playing_windows() -> Vec<Rect> {
     let pids = sounding_processes();
     if pids.is_empty() {
@@ -182,10 +236,20 @@ pub fn playing_windows() -> Vec<Rect> {
         exes,
         seen: HashMap::new(),
         found: Vec::new(),
+        same_exe: Vec::new(),
     };
     // SAFETY: walk outlives the synchronous EnumWindows call.
     unsafe {
         let _ = EnumWindows(Some(walk_window), LPARAM(&mut walk as *mut Walk as isize));
+    }
+    if !walk.same_exe.is_empty() {
+        let media = playing_media();
+        walk.found.extend(
+            walk.same_exe
+                .into_iter()
+                .filter(|(_, title)| shows_media(title, &media))
+                .map(|(r, _)| r),
+        );
     }
     walk.found
 }
@@ -244,4 +308,20 @@ fn differs(a: &XINPUT_GAMEPAD, b: &XINPUT_GAMEPAD) -> bool {
         || far(a.sThumbRY, b.sThumbRY, STICK_DEAD)
         || far(a.bLeftTrigger.into(), b.bLeftTrigger.into(), TRIGGER_DEAD)
         || far(a.bRightTrigger.into(), b.bRightTrigger.into(), TRIGGER_DEAD)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_shows_media_when_its_title_has_the_media_title() {
+        let media = vec!["lofi beats to relax".to_string()];
+        assert!(shows_media(
+            "(3) Lofi Beats to Relax - YouTube - Google Chrome",
+            &media
+        ));
+        assert!(!shows_media("Inbox - Gmail - Google Chrome", &media));
+        assert!(!shows_media("Lofi Beats to Relax", &[]));
+    }
 }

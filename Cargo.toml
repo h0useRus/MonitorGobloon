@@ -41,6 +41,8 @@ semver = "1.0.28"
 zip = { version = "9.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 windows = { version = "0.62", features = [
     "Data_Xml_Dom",
+    "Foundation",
+    "Media_Control",
     "UI_Notifications",
     "Win32_Devices_Display",
     "Win32_Foundation",

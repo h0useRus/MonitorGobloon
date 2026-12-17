@@ -23,8 +23,9 @@ after 1.0 (Linux only, no macOS): plans/LINUX_PLAN.md. Plans live in plans/ (loc
   per screen, hides the cursor, clicks go to the host), ipc.rs (WM_COPYDATA to a window found by class;
   `listen` = the panel's message-only window thread), sys.rs (single_instance, autostart HKCU Run `MonitorGobloon`,
   toasts AUMID `h0useRus.MonitorGobloon`, user_language, work_area_at, DPI awareness, animations setting, cloak), update.rs (installed copy, run_installer, wait_for_process),
-  activity.rs (use without keys/mouse: a program keeping the display on, windows of programs playing sound, XInput
-  gamepads). Examples `displays` (read-only listing, with DDC reads) and `activity`.
+  activity.rs (use without keys/mouse: a program keeping the display on, windows of programs playing sound - of a
+  browser only windows whose title has a playing media title from the system media controls (Media.Control), so a
+  tab not shown is left out - XInput gamepads). Examples `displays` (read-only listing, with DDC reads) and `activity`.
 - crates/mg-app       shared by both exes: data_dir (MONITOR_GOBLOON_DATA, else portable when settings.gob is next
   to the exe, else %APPDATA%\MonitorGobloon), load/save settings (temp + rename), i18n, name helpers, logfile,
   icon.rs (tray and logo PNGs embedded from assets/icon), VERSION.
