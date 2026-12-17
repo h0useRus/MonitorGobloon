@@ -208,7 +208,9 @@ impl Gamepads {
         g
     }
 
-    /// A gamepad was played since the last call: a button or a stick changed past its dead zone.
+    /// A gamepad was played since the last call: its state changed (XInput's packet number)
+    /// and it moved past its dead zones, or it is held off rest (a button down, a stick or a
+    /// trigger pushed): calls come seconds apart, so a held stick counts too.
     pub fn moved(&mut self) -> bool {
         let mut moved = false;
         for (i, last) in self.last.iter_mut().enumerate() {
@@ -218,7 +220,7 @@ impl Gamepads {
                 .then_some((st.dwPacketNumber, st.Gamepad));
             if let (Some((p0, g0)), Some((p1, g1))) = (*last, now)
                 && p0 != p1
-                && differs(&g0, &g1)
+                && (differs(&g0, &g1) || held(&g1))
             {
                 moved = true;
             }
@@ -226,6 +228,11 @@ impl Gamepads {
         }
         moved
     }
+}
+
+/// A button down, or a stick or a trigger pushed past its dead zone.
+fn held(g: &XINPUT_GAMEPAD) -> bool {
+    differs(g, &XINPUT_GAMEPAD::default())
 }
 
 fn differs(a: &XINPUT_GAMEPAD, b: &XINPUT_GAMEPAD) -> bool {
