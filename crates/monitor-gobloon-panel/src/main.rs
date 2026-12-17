@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, Color32, RichText, Vec2};
 use gob_i18n::I18n;
-use gob_ui::{Palette, Palettes, icon as glyph};
+use gob_ui::{Palette, Palettes, Reveal, RevealFrom, icon as glyph};
 use mg_app::{APP_NAME, icon};
 use mg_core::ipc::{Command, Status};
 use mg_core::{Settings, Theme};
@@ -70,6 +70,8 @@ const WIDTH: f32 = 400.0;
 /// Before the first status: the window then fits its content.
 const START_HEIGHT: f32 = 300.0;
 const MIN_HEIGHT: f32 = 200.0;
+/// Without the tray's first status by then, the panel shows that the tray does not run.
+const TRAY_WAIT: f64 = 1.5;
 
 /// Where the panel sits (logical pixels): it grows from the edge next to the taskbar.
 #[derive(Clone, Copy)]
@@ -123,6 +125,11 @@ pub struct App {
     height: f32,
     /// This frame's scroll area: its visible height and its content's height.
     pub fit: Option<(f32, f32)>,
+    /// The panel stays see-through until its content is in and fitted, then slides in from the
+    /// taskbar: starting up and the first resize are not seen.
+    reveal: Reveal,
+    /// The window, hidden from view (cloaked) until the entrance starts.
+    window: Option<isize>,
 }
 
 fn theme_preference(theme: Theme) -> egui::ThemePreference {
@@ -163,6 +170,10 @@ impl App {
             egui::ColorImage::from_rgba_unmultiplied([small.size as usize; 2], &small.rgba),
             egui::TextureOptions::LINEAR,
         );
+        let window = window_id(cc);
+        if let Some(w) = window {
+            mg_platform::cloak(w, true);
+        }
         let inbox: Arc<Mutex<Inbox>> = Arc::default();
         let status = if demo {
             Some(demo::status())
@@ -202,6 +213,15 @@ impl App {
             place,
             height: START_HEIGHT.min(place.bottom - place.top),
             fit: None,
+            reveal: Reveal::new(
+                if place.from_top {
+                    RevealFrom::Above
+                } else {
+                    RevealFrom::Below
+                },
+                mg_platform::animations(),
+            ),
+            window,
         };
         if !demo {
             app.send(&Command::Hello);
@@ -322,10 +342,11 @@ impl App {
     }
 
     /// Tall enough for everything, so nothing scrolls, up to the height of the screen; then the
-    /// screens scroll inside. Grows away from the taskbar.
-    fn fit_content(&mut self, ctx: &egui::Context) {
+    /// screens scroll inside. Grows away from the taskbar. True when the window already has
+    /// the size this frame was laid out for.
+    fn fit_content(&mut self, ctx: &egui::Context) -> bool {
         let Some((visible, content)) = self.fit.take() else {
-            return;
+            return false;
         };
         let max = (self.place.bottom - self.place.top).floor();
         // From the window's real height: a resize asked for may not have landed yet.
@@ -334,7 +355,7 @@ impl App {
             .ceil()
             .clamp(MIN_HEIGHT.min(max), max);
         if (wanted - self.height).abs() < 1.0 {
-            return;
+            return (now - self.height).abs() < 1.0;
         }
         self.height = wanted;
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(WIDTH, wanted)));
@@ -348,6 +369,28 @@ impl App {
                 self.place.x,
                 y,
             )));
+        }
+        false
+    }
+
+    /// Starts the entrance once the content is in (the tray's status, or long enough without
+    /// it) and the window fits it.
+    fn reveal_when_ready(&mut self, ctx: &egui::Context, fitted: bool) {
+        if self.reveal.started() {
+            return;
+        }
+        let time = ctx.input(|i| i.time);
+        let waiting = self.view == View::Screens && self.status.is_none() && !self.demo;
+        if (fitted && !waiting) || time > TRAY_WAIT {
+            log::debug!("panel shown {:.0} ms after start", time * 1000.0);
+            self.reveal.start(ctx);
+            if let Some(w) = self.window {
+                mg_platform::cloak(w, false);
+            }
+        } else {
+            // The tray's status and a resize repaint by themselves; this only catches the
+            // timeout and a resize that landed without one.
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
     }
 
@@ -397,32 +440,40 @@ impl eframe::App for App {
 
         let frame = egui::Frame::central_panel(root.style())
             .inner_margin(egui::Margin::same(gob_ui::SPACE_M as i8));
-        egui::CentralPanel::default().frame(frame).show(root, |ui| {
-            self.header(ui);
-            ui.add_space(gob_ui::SPACE_XS);
-            egui::Panel::bottom("footer")
-                .frame(egui::Frame::NONE)
-                .show(ui, |ui| {
-                    ui.separator();
-                    self.footer(ui);
-                });
-            match self.view {
-                View::Screens => {
-                    if self.status.is_none() && !self.demo {
-                        // The tray answers Hello within a moment; without one it does not run.
-                        if ctx.input(|i| i.time) > 1.5 {
-                            self.no_tray(ui);
+        self.reveal.frame(&ctx).show(root, |root| {
+            egui::CentralPanel::default().frame(frame).show(root, |ui| {
+                self.header(ui);
+                ui.add_space(gob_ui::SPACE_XS);
+                egui::Panel::bottom("footer")
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| {
+                        ui.separator();
+                        self.footer(ui);
+                    });
+                match self.view {
+                    View::Screens => {
+                        if self.status.is_none() && !self.demo {
+                            // The tray answers Hello within a moment; without one it does not run.
+                            if ctx.input(|i| i.time) > TRAY_WAIT {
+                                self.no_tray(ui);
+                            } else {
+                                ctx.request_repaint_after(std::time::Duration::from_millis(200));
+                            }
                         } else {
-                            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+                            screens_view::show(self, ui);
                         }
-                    } else {
-                        screens_view::show(self, ui);
                     }
+                    View::Hotkeys | View::General | View::About => settings_view::show(self, ui),
                 }
-                View::Hotkeys | View::General | View::About => settings_view::show(self, ui),
-            }
+            });
         });
-        self.fit_content(&ctx);
+        let fitted = self.fit_content(&ctx);
+        self.reveal_when_ready(&ctx, fitted);
+    }
+
+    /// See-through until the content paints itself (see `reveal`).
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        Reveal::CLEAR
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
@@ -432,6 +483,15 @@ impl eframe::App for App {
         if !self.demo {
             self.send(&Command::Bye);
         }
+    }
+}
+
+/// The native window's id, for mg-platform.
+fn window_id(cc: &eframe::CreationContext<'_>) -> Option<isize> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match cc.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+        _ => None,
     }
 }
 
@@ -484,6 +544,8 @@ fn main() -> eframe::Result {
         .with_title(APP_NAME)
         .with_inner_size([WIDTH, height])
         .with_resizable(false)
+        // The entrance: see-through until the content is ready (App::reveal).
+        .with_transparent(true)
         .with_icon(egui::IconData {
             rgba: small.rgba,
             width: small.size,

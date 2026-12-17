@@ -19,6 +19,8 @@ gob-ui = { git = "https://github.com/h0useRus/gobloon-common-ui", branch = "main
 # The OpenGL renderer, as the other Gobloon apps: wgpu reserves hundreds of MB. "links": the
 # About page's links and Support button open in the browser (egui does nothing without it).
 eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow", "links"] }
+# The panel's window handle, for hiding it from view until its content is ready.
+raw-window-handle = "0.6"
 anyhow = "1"
 log = { version = "0.4", features = ["std"] }
 serde = { version = "1", features = ["derive"] }

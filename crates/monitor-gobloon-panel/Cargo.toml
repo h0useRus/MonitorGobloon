@@ -16,6 +16,7 @@ mg-platform.workspace = true
 gob-i18n.workspace = true
 gob-ui.workspace = true
 eframe.workspace = true
+raw-window-handle.workspace = true
 log.workspace = true
 
 [build-dependencies]

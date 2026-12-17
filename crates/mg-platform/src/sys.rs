@@ -1,13 +1,19 @@
 //! Small calls: start programs, one instance, autostart, toasts, the user's language, the tray
-//! icon size, the pointer, work areas and display scaling.
+//! icon size, the pointer, work areas, display scaling, the animations setting and hiding a
+//! window from view while it gets ready.
 
 use std::path::Path;
 
 use anyhow::Result;
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_SUCCESS, GetLastError, POINT, RECT};
+use windows::Win32::Foundation::{
+    ERROR_ALREADY_EXISTS, ERROR_SUCCESS, GetLastError, HWND, POINT, RECT,
+};
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_CLOAK, DWMWA_TRANSITIONS_FORCEDISABLED, DwmSetWindowAttribute,
+};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
 };
@@ -22,7 +28,9 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    ASFW_ANY, AllowSetForegroundWindow, GetCursorPos, GetSystemMetrics, SM_CXSMICON, SW_SHOWNORMAL,
+    ASFW_ANY, AllowSetForegroundWindow, GetCursorPos, GetSystemMetrics, SM_CXSMICON,
+    SPI_GETCLIENTAREAANIMATION, SW_SHOWNORMAL, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    SystemParametersInfoW,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -213,6 +221,42 @@ pub fn tray_icon_size() -> u32 {
     // SAFETY: no arguments.
     let size = unsafe { GetSystemMetrics(SM_CXSMICON) };
     if size > 0 { size as u32 } else { 16 }
+}
+
+/// The system's "Animation effects" setting (Settings > Accessibility > Visual effects): off
+/// means windows appear without sliding or fading.
+pub fn animations() -> bool {
+    let mut on = windows::core::BOOL(1);
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL into the local it points to.
+    let ok = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    ok.is_err() || on.as_bool()
+}
+
+/// Hides a window of ours from view (`on`) or shows it again, without hiding it: it stays
+/// "visible" to itself, so it keeps laying out and painting, and nothing of that is seen.
+/// Also turns off the system's open/close animation for it (the app draws its own).
+pub fn cloak(window: isize, on: bool) {
+    let hwnd = HWND(window as *mut _);
+    let flag = windows::core::BOOL::from(on);
+    let off = windows::core::BOOL(1);
+    let size = std::mem::size_of::<windows::core::BOOL>() as u32;
+    // SAFETY: the caller's own top-level window; each attribute reads one BOOL from a local.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_TRANSITIONS_FORCEDISABLED,
+            (&raw const off).cast(),
+            size,
+        );
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, (&raw const flag).cast(), size);
+    }
 }
 
 /// Lets a program we start next take the foreground (the user just clicked our tray).
