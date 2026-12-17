@@ -223,6 +223,7 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
         (&mut s.click_wakes, "settings-click-wakes"),
         (&mut s.hide_cursor, "settings-hide-cursor"),
         (&mut s.fullscreen_is_use, "settings-fullscreen"),
+        (&mut s.playing_is_use, "settings-playing"),
         (&mut s.signal_check, "settings-signal"),
         (&mut s.signal_toast, "settings-signal-toast"),
         (&mut s.check_updates, "settings-check-updates"),

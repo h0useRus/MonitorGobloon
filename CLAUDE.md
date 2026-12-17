@@ -3,7 +3,8 @@ Windows tray app that sleeps one monitor while the others stay on (a black overl
 standby), by hand or after a set time without use, plus per-screen brightness/contrast/volume/input/colour preset
 (DDC/CI, like PowerToys PowerDisplay), HDR on/off, a signal check and hotkeys. One panel opened
 from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon, ..\KeyboardGobloon and
-..\FinanceGobloon (read their CLAUDE.md when something isn't covered here). Windows only.
+..\FinanceGobloon (read their CLAUDE.md when something isn't covered here). Windows only for now; Linux port planned
+after 1.0 (Linux only, no macOS): plans/LINUX_PLAN.md. Plans live in plans/ (local only, gitignored), never in git.
 
 ## Layout
 - gob-ui (egui widgets) and gob-i18n (Fluent) come from h0useRus/gobloon-common-ui `main` branch, never a tag: CI
@@ -21,8 +22,10 @@ from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon
   WM_COPYDATA, display change, resume, foreground hook, `Waker` for threads), overlay.rs (black topmost window
   per screen, hides the cursor, clicks go to the host), ipc.rs (WM_COPYDATA to a window found by class;
   `listen` = the panel's message-only window thread), sys.rs (single_instance, autostart HKCU Run `MonitorGobloon`,
-  toasts AUMID `h0useRus.MonitorGobloon`, user_language, work_area_at, DPI awareness), update.rs (installed copy, run_installer, wait_for_process). Example `displays`
-  (read-only listing, with DDC reads).
+  toasts AUMID `h0useRus.MonitorGobloon`, user_language, work_area_at, DPI awareness, animations setting, cloak), update.rs (installed copy, run_installer, wait_for_process),
+  activity.rs (use without keys/mouse: a program keeping the display on, windows of programs playing sound - of a
+  browser only windows whose title has a playing media title from the system media controls (Media.Control), so a
+  tab not shown is left out - XInput gamepads). Examples `displays` (read-only listing, with DDC reads) and `activity`.
 - crates/mg-app       shared by both exes: data_dir (MONITOR_GOBLOON_DATA, else portable when settings.gob is next
   to the exe, else %APPDATA%\MonitorGobloon), load/save settings (temp + rename), i18n, name helpers, logfile,
   icon.rs (tray and logo PNGs embedded from assets/icon), VERSION.
@@ -32,7 +35,8 @@ from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon
   swap with files.gob, `--wait-pid`), driven by the panel's About tab (`CheckUpdate`/`InstallUpdate`, `Status.update`).
   No polling: a tick timer runs only while some screen has auto-sleep/black->standby (5 s) or the panel is open (1 s).
 - crates/monitor-gobloon-panel  MonitorGobloonPanel.exe (eframe glow + gob-ui): frameless, above the tray icon
-  (`--at x,y`), closes on focus loss/Esc/"close" from the tray. Sends `Hello`, gets `Status` every second while
+  (`--at x,y`), closes on focus loss/Esc/"close" from the tray. Transparent and cloaked until the first status is
+  in and the window fits it, then slides in from the taskbar (gob-ui `Reveal`): startup is not seen. Sends `Hello`, gets `Status` every second while
   open. screens_view.rs (a card per screen), settings_view.rs (Hotkeys tab with recording, General
   tab), about_view.rs (About tab: version, updates, PayPal, links), demo.rs (`MONITOR_GOBLOON_DEMO=1`: made-up
   screens, no tray; `MONITOR_GOBLOON_VIEW=hotkeys|general|about`).
@@ -61,5 +65,5 @@ from the tray. Part of the Gobloon family: conventions follow ..\JoystickGobloon
 
 ## Commands
 - cargo build / target\debug\MonitorGobloon.exe (tray) / target\debug\MonitorGobloonPanel.exe
-- cargo run -p mg-platform --example displays
+- cargo run -p mg-platform --example displays (or `activity`)
 - cargo fmt --all; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo machete

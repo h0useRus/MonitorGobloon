@@ -19,6 +19,8 @@ gob-ui = { git = "https://github.com/h0useRus/gobloon-common-ui", branch = "main
 # The OpenGL renderer, as the other Gobloon apps: wgpu reserves hundreds of MB. "links": the
 # About page's links and Support button open in the browser (egui does nothing without it).
 eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow", "links"] }
+# The panel's window handle, for hiding it from view until its content is ready.
+raw-window-handle = "0.6"
 anyhow = "1"
 log = { version = "0.4", features = ["std"] }
 serde = { version = "1", features = ["derive"] }
@@ -39,22 +41,32 @@ semver = "1.0.28"
 zip = { version = "9.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 windows = { version = "0.62", features = [
     "Data_Xml_Dom",
+    "Foundation",
+    "Media_Control",
     "UI_Notifications",
     "Win32_Devices_Display",
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
     "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
+    "Win32_System_Power",
     "Win32_System_ProcessStatus",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_System_Variant",
     "Win32_System_WinRT",
     "Win32_UI_Accessibility",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_XboxController",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }

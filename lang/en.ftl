@@ -104,6 +104,7 @@ settings-autostart = Start with Windows
 settings-click-wakes = Wake a black screen on click
 settings-hide-cursor = Hide the pointer on a black screen
 settings-fullscreen = A full-screen game or video counts as use
+settings-playing = A video in a window or a gamepad counts as use
 settings-signal = Check the signal of each screen
 settings-signal-toast = Notify when a screen runs below its best
 settings-theme = Theme
