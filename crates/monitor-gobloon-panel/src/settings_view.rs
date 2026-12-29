@@ -45,6 +45,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     });
     ui.add_space(gob_ui::SPACE_S);
     let out = egui::ScrollArea::vertical()
+        // Each tab scrolls on its own.
+        .id_salt(app.view as u8)
         .auto_shrink([false, false])
         .show(ui, |ui| {
             match app.view {

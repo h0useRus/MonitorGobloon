@@ -38,7 +38,7 @@ after 1.0 (Linux only, no macOS): plans/LINUX_PLAN.md. Plans live in plans/ (loc
   (`--at x,y`), closes on focus loss/Esc/"close" from the tray. Transparent and cloaked until the first status is
   in and the window fits it, then slides in from the taskbar (gob-ui `Reveal`): startup is not seen. Sends `Hello`, gets `Status` every second while
   open. screens_view.rs (a card per screen), settings_view.rs (Hotkeys tab with recording, General
-  tab), about_view.rs (About tab: version, updates, PayPal, links), demo.rs (`MONITOR_GOBLOON_DEMO=1`: made-up
+  tab; the tabs share one height, `SETTINGS_HEIGHT`), about_view.rs (About tab: version, updates, PayPal, links), demo.rs (`MONITOR_GOBLOON_DEMO=1`: made-up
   screens, no tray; `MONITOR_GOBLOON_VIEW=hotkeys|general|about|star`). gob-ui `StarPrompt` = the box
   asking for a GitHub star when the panel is activated, a week after the first use; "Next time" = a week later, opening the page = never again. It keeps that in `star.gob` in the data folder, never in settings.gob.
 - site/ = the website (published to h0useRus/monitor-gobloon by website.yml); .github = CI, release (installer +

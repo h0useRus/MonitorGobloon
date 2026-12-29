@@ -70,6 +70,9 @@ const WIDTH: f32 = 400.0;
 /// Before the first status: the window then fits its content.
 const START_HEIGHT: f32 = 300.0;
 const MIN_HEIGHT: f32 = 200.0;
+/// Every settings tab has this height, so switching tabs never resizes the panel. A tab taller than
+/// that (a longer translation) makes all of them grow, until the panel closes.
+const SETTINGS_HEIGHT: f32 = 680.0;
 /// Without the tray's first status by then, the panel shows that the tray does not run.
 const TRAY_WAIT: f64 = 1.5;
 
@@ -123,6 +126,8 @@ pub struct App {
     place: Place,
     /// The inner height last asked for.
     height: f32,
+    /// The settings tabs' height: the tallest one shown so far.
+    settings_height: f32,
     /// This frame's scroll area: its visible height and its content's height.
     pub fit: Option<(f32, f32)>,
     /// The panel stays see-through until its content is in and fitted, then slides in from the
@@ -228,6 +233,7 @@ impl App {
             accent_unsaved: false,
             place,
             height: START_HEIGHT.min(place.bottom - place.top),
+            settings_height: SETTINGS_HEIGHT,
             fit: None,
             reveal: Reveal::new(
                 if place.from_top {
@@ -358,8 +364,8 @@ impl App {
     }
 
     /// Tall enough for everything, so nothing scrolls, up to the height of the screen; then the
-    /// screens scroll inside. Grows away from the taskbar. True when the window already has
-    /// the size this frame was laid out for.
+    /// content scrolls inside. The settings tabs share one height. Grows away from the taskbar.
+    /// True when the window already has the size this frame was laid out for.
     fn fit_content(&mut self, ctx: &egui::Context) -> bool {
         let Some((visible, content)) = self.fit.take() else {
             return false;
@@ -367,9 +373,12 @@ impl App {
         let max = (self.place.bottom - self.place.top).floor();
         // From the window's real height: a resize asked for may not have landed yet.
         let now = ctx.viewport_rect().height();
-        let wanted = (now - visible + content)
-            .ceil()
-            .clamp(MIN_HEIGHT.min(max), max);
+        let mut wanted = (now - visible + content).ceil();
+        if self.view != View::Screens {
+            wanted = wanted.max(self.settings_height);
+            self.settings_height = wanted;
+        }
+        let wanted = wanted.clamp(MIN_HEIGHT.min(max), max);
         if (wanted - self.height).abs() < 1.0 {
             return (now - self.height).abs() < 1.0;
         }
