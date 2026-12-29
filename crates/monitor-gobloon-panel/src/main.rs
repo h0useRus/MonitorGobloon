@@ -376,7 +376,11 @@ impl App {
         let mut wanted = (now - visible + content).ceil();
         if self.view != View::Screens {
             wanted = wanted.max(self.settings_height);
-            self.settings_height = wanted;
+            // Kept only once everything fits: until then a scroll bar takes some width, and texts
+            // wrapped by it would leave all tabs too tall.
+            if content <= visible {
+                self.settings_height = wanted;
+            }
         }
         let wanted = wanted.clamp(MIN_HEIGHT.min(max), max);
         if (wanted - self.height).abs() < 1.0 {
