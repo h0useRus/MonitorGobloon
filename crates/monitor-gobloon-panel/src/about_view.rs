@@ -9,7 +9,7 @@ use mg_core::ipc::{Command, UpdateState};
 
 use crate::App;
 
-const REPO_URL: &str = "https://github.com/h0useRus/MonitorGobloon";
+pub const REPO_URL: &str = "https://github.com/h0useRus/MonitorGobloon";
 const SITE_URL: &str = "https://h0userus.github.io/monitor-gobloon/";
 pub const DONATE_URL: &str = "https://www.paypal.com/paypalme/h0userus";
 /// The author's name is not translated.

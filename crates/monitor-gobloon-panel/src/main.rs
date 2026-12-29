@@ -70,6 +70,9 @@ const WIDTH: f32 = 400.0;
 /// Before the first status: the window then fits its content.
 const START_HEIGHT: f32 = 300.0;
 const MIN_HEIGHT: f32 = 200.0;
+/// Every settings tab has this height, so switching tabs never resizes the panel. A tab taller than
+/// that (a longer translation) makes all of them grow, until the panel closes.
+const SETTINGS_HEIGHT: f32 = 680.0;
 /// Without the tray's first status by then, the panel shows that the tray does not run.
 const TRAY_WAIT: f64 = 1.5;
 
@@ -123,11 +126,15 @@ pub struct App {
     place: Place,
     /// The inner height last asked for.
     height: f32,
+    /// The settings tabs' height: the tallest one shown so far.
+    settings_height: f32,
     /// This frame's scroll area: its visible height and its content's height.
     pub fit: Option<(f32, f32)>,
     /// The panel stays see-through until its content is in and fitted, then slides in from the
     /// taskbar: starting up and the first resize are not seen.
     reveal: Reveal,
+    /// The box asking for a star on GitHub.
+    star: gob_ui::StarPrompt,
     /// The window, hidden from view (cloaked) until the entrance starts.
     window: Option<isize>,
 }
@@ -153,6 +160,18 @@ fn start_view() -> View {
         Some("about") if cfg!(debug_assertions) => View::About,
         _ => View::Screens,
     }
+}
+
+/// Asks for a star on GitHub. The demo never does, except for a screenshot: debug builds show the
+/// box at once with `MONITOR_GOBLOON_VIEW=star`.
+fn star_prompt(demo: bool, dir: Option<PathBuf>) -> gob_ui::StarPrompt {
+    if !demo {
+        return gob_ui::StarPrompt::new(dir);
+    }
+    if cfg!(debug_assertions) && std::env::var("MONITOR_GOBLOON_VIEW").is_ok_and(|v| v == "star") {
+        return gob_ui::StarPrompt::preview();
+    }
+    gob_ui::StarPrompt::new(None)
 }
 
 impl App {
@@ -196,7 +215,9 @@ impl App {
             }
             None
         };
+        let star = star_prompt(demo, Some(dir.clone()));
         let app = App {
+            star,
             i18n,
             settings,
             dir,
@@ -212,6 +233,7 @@ impl App {
             accent_unsaved: false,
             place,
             height: START_HEIGHT.min(place.bottom - place.top),
+            settings_height: SETTINGS_HEIGHT,
             fit: None,
             reveal: Reveal::new(
                 if place.from_top {
@@ -342,8 +364,8 @@ impl App {
     }
 
     /// Tall enough for everything, so nothing scrolls, up to the height of the screen; then the
-    /// screens scroll inside. Grows away from the taskbar. True when the window already has
-    /// the size this frame was laid out for.
+    /// content scrolls inside. The settings tabs share one height. Grows away from the taskbar.
+    /// True when the window already has the size this frame was laid out for.
     fn fit_content(&mut self, ctx: &egui::Context) -> bool {
         let Some((visible, content)) = self.fit.take() else {
             return false;
@@ -351,9 +373,16 @@ impl App {
         let max = (self.place.bottom - self.place.top).floor();
         // From the window's real height: a resize asked for may not have landed yet.
         let now = ctx.viewport_rect().height();
-        let wanted = (now - visible + content)
-            .ceil()
-            .clamp(MIN_HEIGHT.min(max), max);
+        let mut wanted = (now - visible + content).ceil();
+        if self.view != View::Screens {
+            wanted = wanted.max(self.settings_height);
+            // Kept only once everything fits: until then a scroll bar takes some width, and texts
+            // wrapped by it would leave all tabs too tall.
+            if content <= visible {
+                self.settings_height = wanted;
+            }
+        }
+        let wanted = wanted.clamp(MIN_HEIGHT.min(max), max);
         if (wanted - self.height).abs() < 1.0 {
             return (now - self.height).abs() < 1.0;
         }
@@ -392,6 +421,18 @@ impl App {
             // timeout and a resize that landed without one.
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
+    }
+
+    /// Once the entrance is over: asks for a star on GitHub, a week after the first use.
+    fn ask_for_star(&mut self, ctx: &egui::Context) {
+        let texts = gob_ui::StarTexts {
+            title: &self.i18n.tr("star-title"),
+            text: &self.i18n.tr("star-text"),
+            star: &self.i18n.tr("star-open"),
+            later: &self.i18n.tr("star-later"),
+        };
+        // Above the footer.
+        self.star.show(ctx, 28.0, about_view::REPO_URL, &texts);
     }
 
     fn no_tray(&mut self, ui: &mut egui::Ui) {
@@ -440,7 +481,8 @@ impl eframe::App for App {
 
         let frame = egui::Frame::central_panel(root.style())
             .inner_margin(egui::Margin::same(gob_ui::SPACE_M as i8));
-        self.reveal.frame(&ctx).show(root, |root| {
+        let entrance = self.reveal.frame(&ctx);
+        entrance.show(root, |root| {
             egui::CentralPanel::default().frame(frame).show(root, |ui| {
                 self.header(ui);
                 ui.add_space(gob_ui::SPACE_XS);
@@ -469,6 +511,9 @@ impl eframe::App for App {
         });
         let fitted = self.fit_content(&ctx);
         self.reveal_when_ready(&ctx, fitted);
+        if entrance.progress() >= 1.0 {
+            self.ask_for_star(&ctx);
+        }
     }
 
     /// See-through until the content paints itself (see `reveal`).
